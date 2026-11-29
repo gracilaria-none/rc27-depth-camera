@@ -1,6 +1,5 @@
 # Intel RealSense D435 驱动安装与使用（Ubuntu 24.04）
 
-> 本目录是为你这台机器生成的。**驱动已装好、相机已实测可用**（深度取到 0.309 m 测距）；
 > 相机现已接在 **USB 3.2（5000 Mbps）**，深度 848×480@30 实测 34 fps；
 > ROS 2 Jazzy + `realsense2_camera` 4.58.4 也已装好，消息结构见 `ros2_d435_msg_structure.md`。
 
@@ -258,7 +257,7 @@ ros2 launch realsense2_camera rs_launch.py \
 | `test_camera.sh` | 实机测试：枚举 + 真实抓深度帧，输出结论 |
 | `capture_d435.py` | Python 取流验证，存彩色/深度图与原始深度 |
 | `realsense-archive-key.asc` | 正确的 apt 签名公钥（指纹 `FB0B24895113F120`） |
-| `README_zh.md` | 本文档 |
+| `README.md` | 本文档 |
 
 ## 七、参考
 

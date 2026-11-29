@@ -109,7 +109,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     'max_objects': 20,
     # ---------------- 检测模式与方块尺寸 ----------------
     # color = 先按颜色分割（旧流程）；depth = 先用深度找物体再 RGB 取色
-    'detection_mode': 'color',
+    'detection_mode': 'depth',
     # 三种正方体的边长（米），0 = 该类未配置
     'red_cube_size_m': 0.0,
     'blue_cube_size_m': 0.0,

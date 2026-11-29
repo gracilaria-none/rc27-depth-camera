@@ -237,4 +237,4 @@ echo "  1) 重新登录(注销再登录) 或执行 newgrp video, 让 video 组�
 echo "  2) 运行图形界面:  realsense-viewer"
 echo "  3) 运行检测脚本:  ./check_d435.sh"
 echo
-warn "重要: 请在终端里确认相机接在 USB 3.0 口上 (本机当前是 2.0 链路!), 详见 README_zh.md"
+warn "重要: 请在终端里确认相机接在 USB 3.0 口上 (本机当前是 2.0 链路!), 详见 README.md"

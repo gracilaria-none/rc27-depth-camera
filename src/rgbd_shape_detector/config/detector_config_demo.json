@@ -1,0 +1,10 @@
+{
+  "_说明": "合成演示场景用的【部分配置】：深度优先 + 5/5/6cm 方块。没写的参数自动用默认值。",
+  "_用于": "ros2 launch rgbd_shape_detector demo_sim.launch.py",
+  "detection_mode": "depth",
+  "red_cube_size_m": 0.05,
+  "blue_cube_size_m": 0.05,
+  "mixed_cube_size_m": 0.06,
+  "cube_require_size_match": true,
+  "object_min_height_m": 0.01
+}

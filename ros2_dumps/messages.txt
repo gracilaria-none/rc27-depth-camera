@@ -1,0 +1,59 @@
+
+[/camera/camera/depth/camera_info]
+  type             : sensor_msgs/msg/CameraInfo
+  header.frame_id  : camera_depth_optical_frame
+  width x height   : 848 x 480
+  distortion_model : "plumb_bob"
+  d[]              : 5 个 -> [0.0, 0.0, 0.0, 0.0, 0.0]
+  k[] 内参矩阵     : fx=428.5505  0  cx=423.5435
+                     fy=428.5505  cy=234.1363
+  p[] 投影矩阵     : fx=428.5505 fy=428.5505 cx=423.5435 cy=234.1363 Tx=0.0000
+  binning          : 0 x 0
+  roi              : 0,0 0x0 do_rectify=False
+
+[/camera/camera/aligned_depth_to_color/image_raw]
+  type            : sensor_msgs/msg/Image
+  header.frame_id : camera_color_optical_frame
+  header.stamp    : 1794568420.095949951
+  width x height  : 640 x 480
+  encoding        : "16UC1"
+  is_bigendian    : 0
+  step            : 1280 字节/行  (2 字节/像素)
+  len(data)       : 614400  (应为 step*height = 614400)
+  → 每像素 uint16，单位毫米
+
+[/camera/camera/depth/color/points]
+  type            : sensor_msgs/msg/PointCloud2
+  header.frame_id : camera_depth_optical_frame
+  height x width  : 1 x 141112  (点总数 141112)
+  point_step      : 20 字节/点
+  row_step        : 8140800
+  is_dense        : True
+  is_bigendian    : False
+  len(data)       : 2822240
+  fields          :
+      x      offset=0   datatype=7 (7=FLOAT32) count=1
+      y      offset=4   datatype=7 (7=FLOAT32) count=1
+      z      offset=8   datatype=7 (7=FLOAT32) count=1
+      rgb    offset=16  datatype=7 (7=FLOAT32) count=1
+
+[/camera/camera/color/image_raw]
+  type            : sensor_msgs/msg/Image
+  header.frame_id : camera_color_optical_frame
+  header.stamp    : 1794568420.095949951
+  width x height  : 640 x 480
+  encoding        : "rgb8"
+  is_bigendian    : 0
+  step            : 1920 字节/行  (3 字节/像素)
+  len(data)       : 921600  (应为 step*height = 921600)
+
+[/camera/camera/depth/image_rect_raw]
+  type            : sensor_msgs/msg/Image
+  header.frame_id : camera_depth_optical_frame
+  header.stamp    : 1794568420.095949951
+  width x height  : 848 x 480
+  encoding        : "16UC1"
+  is_bigendian    : 0
+  step            : 1696 字节/行  (2 字节/像素)
+  len(data)       : 814080  (应为 step*height = 814080)
+  → 每像素 uint16，单位毫米

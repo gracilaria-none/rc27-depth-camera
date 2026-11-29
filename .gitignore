@@ -1,0 +1,21 @@
+# colcon / ROS 2 构建产物
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+
+# 本地工具缓存（记忆/索引等，不进仓库）
+.memsearch/
+.cache/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.swp
+.DS_Store

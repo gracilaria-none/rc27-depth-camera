@@ -1,0 +1,33 @@
+[INFO] [launch]: All log files can be found below /home/gracilaria/.ros/log/2026-11-13-19-13-36-517578-none-32128
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: 🚀 Launching as Normal ROS Node
+[INFO] [realsense2_camera_node-1]: process started with pid [32133]
+[realsense2_camera_node-1] [0m[INFO] [1794568416.753982947] [camera.camera]: RealSense ROS v4.58.4[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.754069106] [camera.camera]: Built with LibRealSense v2.58.4[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.754080812] [camera.camera]: Running with LibRealSense v2.58.4[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.851959557] [camera.camera]: Device with serial number 317222073653 was found.
+[realsense2_camera_node-1] [0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852089066] [camera.camera]: Device with physical ID /sys/devices/pci0000:00/0000:00:14.0/usb4/4-2/4-2:1.0/video4linux/video0 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852103077] [camera.camera]: Device with name RealSense D435 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852375691] [camera.camera]: Device with port number 4-2 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852388947] [camera.camera]: Device USB type: 3.2[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852405051] [camera.camera]: Starting device RealSense D435 (Product ID: 0x0B07)[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852483802] [camera.camera]: getParameters...[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852874058] [camera.camera]: JSON file is not provided[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852888070] [camera.camera]: Device Name: RealSense D435[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852894683] [camera.camera]: Device Serial No: 317222073653[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852905438] [camera.camera]: Device physical port: /sys/devices/pci0000:00/0000:00:14.0/usb4/4-2/4-2:1.0/video4linux/video0[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852915877] [camera.camera]: Device FW version: 5.17.3.10[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852925818] [camera.camera]: Device Product ID: 0x0B07[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.852932710] [camera.camera]: Sync Mode: Off[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.948299118] [camera.camera]: Set ROS param depth_module.depth_profile to default: 848x480x30[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.948638666] [camera.camera]: Set ROS param depth_module.infra_profile to default: 848x480x30[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.954064007] [camera.camera]: Set ROS param rgb_camera.color_profile to default: 640x480x30[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.961215667] [camera.camera]: Stopping Sensor: Depth Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.961535682] [camera.camera]: Stopping Sensor: RGB Camera[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.967397699] [camera.camera]: Starting Sensor: Depth Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568416.973193284] [camera.camera]: Open profile: stream_type: Depth(0), Format: Z16, Width: 848, Height: 480, FPS: 30[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568417.006036343] [camera.camera]: Starting Sensor: RGB Camera[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568417.011087929] [camera.camera]: Open profile: stream_type: Color(0), Format: RGB8, Width: 640, Height: 480, FPS: 30[0m
+[realsense2_camera_node-1] [0m[INFO] [1794568417.023479449] [camera.camera]: RealSense Node Is Up![0m
+[realsense2_camera_node-1] [33m[WARN] [1794568417.094250022] [camera.camera]: frame's time domain is HARDWARE_CLOCK. Timestamps may reset periodically.[0m

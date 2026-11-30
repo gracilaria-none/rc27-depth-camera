@@ -62,6 +62,8 @@
 
 D435 的话题/内参/坑位记录见工作区里的
 [`ros2_d435_msg_structure.md`](../../ros2_d435_msg_structure.md)。
+Ubuntu 22.04（ROS 2 Humble）与 24.04（Jazzy）的差异、包名替换和相机话题适配见
+[`ubuntu-2204-vs-2404.md`](../../ubuntu-2204-vs-2404.md)。
 
 ---
 

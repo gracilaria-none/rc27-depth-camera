@@ -258,6 +258,7 @@ ros2 launch realsense2_camera rs_launch.py \
 | `capture_d435.py` | Python 取流验证，存彩色/深度图与原始深度 |
 | `realsense-archive-key.asc` | 正确的 apt 签名公钥（指纹 `FB0B24895113F120`） |
 | `README.md` | 本文档 |
+| `ubuntu-2204-vs-2404.md` | Ubuntu 22.04 / 24.04 差异与兼容性说明 |
 
 ## 七、参考
 

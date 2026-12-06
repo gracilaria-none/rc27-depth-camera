@@ -89,6 +89,8 @@
   "radius_scale_min": 0.75,
   "radius_scale_max": 1.40,
   "sphere_inlier_ratio_min": 0.80,
+  "_comment_sphere_points": "球拟合至少需要这么多点：几十个点的背景小块拟合出 3~5cm 的假球",
+  "sphere_min_points": 400,
   "sphere_facet_ratio_max": 0.50,
   "_comment_cube": "单个平面可见时的兜底判据",
   "cube_plane_global_rms_max_m": 0.0055,

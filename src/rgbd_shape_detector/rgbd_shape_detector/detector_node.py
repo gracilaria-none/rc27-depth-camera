@@ -215,6 +215,7 @@ class RgbdShapeDetector(Node):
             radius_scale_min=float(self._p('radius_scale_min')),
             radius_scale_max=float(self._p('radius_scale_max')),
             sphere_inlier_ratio_min=float(self._p('sphere_inlier_ratio_min')),
+            sphere_min_points=int(self._p('sphere_min_points')),
             sphere_facet_ratio_max=float(self._p('sphere_facet_ratio_max')),
             cube_plane_global_rms_max_m=float(self._p('cube_plane_global_rms_max_m')),
             cube_plane_inlier_ratio_min=float(self._p('cube_plane_inlier_ratio_min')),

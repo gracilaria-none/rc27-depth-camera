@@ -65,6 +65,7 @@ class ShapeConfig:
     radius_scale_min: float = 0.75           # 拟合半径 / 视在半径，实测球 0.94~1.01
     radius_scale_max: float = 1.40
     sphere_inlier_ratio_min: float = 0.80    # 真球几乎所有点都在 6mm 内
+    sphere_min_points: int = 400              # 点太少时球拟合不可信（小背景块）
     sphere_plane_ratio_max: float = 0.60     # sphere_rms / plane_global_rms
     sphere_facet_ratio_max: float = 0.50     # sphere_rms / facet_p90（实测球 ~0.29, 立方 ~1.31）
 
@@ -527,6 +528,7 @@ class ShapeClassifier:
             and f.sphere_rms <= cfg.sphere_rms_max_m
             and f.sphere_inlier_ratio >= cfg.sphere_inlier_ratio_min
             and sphere_facet_ratio <= cfg.sphere_facet_ratio_max
+            and f.n_points >= cfg.sphere_min_points
         )
         if sphere_ok:
             margin = float(np.clip(

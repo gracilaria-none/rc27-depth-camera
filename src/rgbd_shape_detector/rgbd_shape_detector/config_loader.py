@@ -104,6 +104,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     'radius_scale_min': 0.75,
     'radius_scale_max': 1.40,
     'sphere_inlier_ratio_min': 0.80,
+    'sphere_min_points': 400,
     'sphere_facet_ratio_max': 0.50,
     'cube_plane_global_rms_max_m': 0.0055,
     'cube_plane_inlier_ratio_min': 0.80,
@@ -252,7 +253,7 @@ _POSITIVE_KEYS = (
     'plane_threshold_min_m', 'plane_threshold_max_m', 'sphere_threshold_scale',
     'sphere_threshold_min_m', 'sphere_threshold_max_m',
     'support_plane_max_count', 'support_plane_threshold_m',
-    'object_max_height_m', 'cube_size_aspect_max',
+    'object_max_height_m', 'cube_size_aspect_max', 'sphere_min_points',
 )
 #: 必须 >= 0
 _NON_NEGATIVE_KEYS = (

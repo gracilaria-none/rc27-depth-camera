@@ -430,6 +430,7 @@ ROS 参数覆盖（-p / --params-file / launch 传的字典）  >  JSON 文件  
 | `min_confidence` | 0.20 | 低于该置信度的候选不发布（过滤局部背景碎片） |
 | `facet_coverage_cube` | 0.85 | 面片覆盖率阈值；`multifacet` 还要求 ≥2 个**不同朝向**的面片（允许 0.10 余量） |
 | `sphere_facet_ratio_max` | 0.50 | 球的残差 / 面片残差 上限（关键判据） |
+| `sphere_min_points` | 400 | 球拟合最少点数（几十个点的背景小块会拟合出 3~5cm 假球） |
 | `radius_scale_min/max` | 0.75 / 1.40 | 拟合半径 / 视在半径 |
 | `adaptive_thresholds` | true | 按实测噪声自动缩放平面/球阈值（`noise_threshold_scale`=2.5，阈值限幅见 `plane_threshold_min/max_m`） |
 | `ransac_iterations` | 120 | 性能与稳定性折中 |

@@ -96,8 +96,13 @@ class RgbdShapeDetector(Node):
         # ---------------- 订阅 ----------------
         self.create_subscription(CameraInfo, self.camera_info_topic,
                                  self._on_camera_info, qos_profile_sensor_data)
-        self.sub_color = Subscriber(self, Image, self.color_topic, qos_profile_sensor_data)
-        self.sub_depth = Subscriber(self, Image, self.depth_topic, qos_profile_sensor_data)
+        # QoS 必须用关键字传：Humble 的 message_filters.Subscriber 会把第 4 个
+        # 位置参数原样转给 create_subscription(…, callback, qos_profile, …)，
+        # 位置传参会变成 "callback 位置收到 qos_profile" 并报 TypeError。
+        self.sub_color = Subscriber(
+            self, Image, self.color_topic, qos_profile=qos_profile_sensor_data)
+        self.sub_depth = Subscriber(
+            self, Image, self.depth_topic, qos_profile=qos_profile_sensor_data)
         self.sync = ApproximateTimeSynchronizer(
             [self.sub_color, self.sub_depth],
             queue_size=max(1, self.sync_queue),

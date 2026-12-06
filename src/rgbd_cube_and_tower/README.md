@@ -1,7 +1,9 @@
 # rgbd_cube_and_tower
 
-> 独立的 ROS 2（Jazzy）包，**不依赖其他包**：包内自带深度优先检测流程、配置、监控界面。
-> 识别 **三类规定单立方体** + **叠放/完整塔**。
+> 独立的 ROS 2 **Humble**（Ubuntu 22.04）包，**不依赖其他包**：包内自带深度优先检测流程、
+> 配置、监控界面。识别 **三类规定单立方体** + **叠放/完整塔**。
+>
+> 上游为 Jazzy/24.04，本包已移植到 Humble/22.04；移植改动见仓库根 README「22.04 移植说明」。
 
 ## 识别什么
 
@@ -44,8 +46,8 @@
 ## 构建
 
 ```bash
-cd ~/Desktop/depth_camera_workspace      # 分支根目录
-source /opt/ros/jazzy/setup.bash
+cd ~/Desktop/rc27-depth-camera        # 工作区根目录（= 分支根目录）
+source /opt/ros/humble/setup.bash
 colcon build --packages-select rgbd_cube_and_tower --symlink-install
 source install/setup.bash
 ```
@@ -58,12 +60,27 @@ ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py dashboard:=false
 ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py config:=/path/to/my.json
 ```
 
+没接 D435 / 没装 `ros-humble-realsense2-camera` 时用 `camera:=false`
+（launch 找不到驱动也会自动跳过相机节点，不会崩）：
+
+```bash
+ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py camera:=false dashboard:=false
+```
+
 只跑节点：
 
 ```bash
 ros2 run rgbd_cube_and_tower cube_and_tower --ros-args \
   -p config_file:=$PWD/src/rgbd_cube_and_tower/config/cube_and_tower.json
 ```
+
+## 输入话题（Humble）
+
+| 话题 | 类型 |
+|---|---|
+| `/camera/camera/color/image_raw` | `sensor_msgs/Image` |
+| `/camera/camera/aligned_depth_to_color/image_raw` | `sensor_msgs/Image`（16UC1，mm，已对齐彩色） |
+| `/camera/camera/color/camera_info` | `sensor_msgs/CameraInfo` |
 
 ## 话题（节点名 `rgbd_cube_and_tower`）
 

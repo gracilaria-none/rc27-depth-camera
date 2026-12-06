@@ -14,8 +14,8 @@ pytest.importorskip('PyQt5')
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 from rgbd_shape_detector.dashboard_model import (  # noqa: E402
-    TYPE_LABELS, matrix_from_msg, matrix_text, parse_detections, stamp_text,
-    summarize, table_rows, type_label)
+    TYPE_LABELS, depth_to_bgr, matrix_from_msg, matrix_text, parse_detections,
+    stamp_text, summarize, table_rows, type_label)
 from rgbd_shape_detector.dashboard_ui import DashboardWindow  # noqa: E402
 
 PAYLOAD = {
@@ -103,6 +103,26 @@ def test_matrix_text_empty_and_units():
     assert '角度(deg)' in matrix_text(1, 3, [1.0, 1.0, 90.0], angle_unit='deg')
 
 
+def test_depth_to_bgr_uint16():
+    depth = np.full((6, 8), 1000, dtype=np.uint16)   # 1.0 m
+    bgr = depth_to_bgr(depth, 0.05, 3.0)
+    assert bgr.shape == (6, 8, 3)
+    assert bgr.sum() > 0
+    depth[0, 0] = 0                                 # 0 = 无效
+    assert tuple(depth_to_bgr(depth)[0, 0]) == (0, 0, 0)
+
+
+def test_depth_to_bgr_float_and_nan():
+    depth = np.full((4, 4), 1.0, dtype=np.float32)
+    assert depth_to_bgr(depth).sum() > 0
+    depth[1, 1] = np.nan
+    assert tuple(depth_to_bgr(depth)[1, 1]) == (0, 0, 0)
+
+
+def test_depth_to_bgr_bad_shape():
+    assert depth_to_bgr(np.zeros((3,), dtype=np.float32)).shape == (2, 2, 3)
+
+
 # ================================================================ 窗口冒烟
 @pytest.fixture(scope='module')
 def qapp():
@@ -125,6 +145,8 @@ def test_window_updates(qapp):
 
         window.update_image(np.zeros((48, 64, 3), dtype=np.uint8))
         assert window.image_label.pixmap() is not None
+        window.update_depth(np.full((48, 64), 800, dtype=np.uint16))
+        assert window.depth_label.pixmap() is not None
     finally:
         window.close()
 

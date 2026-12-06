@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QLabel,
                              QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
 
-from .dashboard_model import (TYPE_LEGEND, matrix_text,
+from .dashboard_model import (TYPE_LEGEND, depth_to_bgr, matrix_text,
                               stamp_text, summarize, table_rows)
 
 _DARK_QSS = """
@@ -51,10 +51,14 @@ class DashboardWindow(QMainWindow):
     """监控窗口：图像 + 目标表 + 矩阵 + 状态。"""
 
     def __init__(self, angle_unit: str = 'rad',
+                 depth_min_m: float = 0.05, depth_max_m: float = 3.0,
                  parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.angle_unit = angle_unit
+        self.depth_min_m = float(depth_min_m)
+        self.depth_max_m = float(depth_max_m)
         self._last_bgr: Optional[np.ndarray] = None
+        self._last_depth_bgr: Optional[np.ndarray] = None
         self._paused = False
 
         self.setWindowTitle('RGB-D 方块识别监控')
@@ -70,15 +74,31 @@ class DashboardWindow(QMainWindow):
         root.setContentsMargins(8, 8, 8, 8)
         root.setSpacing(8)
 
-        # ---- 左：标注图 ----
+        # ---- 左：标注图 + 深度图（上下两栏）----
         left = QVBoxLayout()
-        self.image_label = QLabel('等待标注图 …\n（启动检测节点后这里显示 /rgbd_shape_detector/annotated_image）')
+        left.setSpacing(3)
+        color_caption = QLabel('标注图（彩色）')
+        color_caption.setStyleSheet('color:#9aa0a6; font-size:11px;')
+        left.addWidget(color_caption)
+        self.image_label = QLabel(
+            '等待标注图 …\n（启动检测节点后显示 annotated_image）')
         self.image_label.setAlignment(Qt.AlignCenter)
-        self.image_label.setMinimumSize(560, 420)
+        self.image_label.setMinimumSize(560, 200)
         self.image_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.image_label.setStyleSheet(
             'background:#111; color:#7a7f87; border:1px solid #3a3b40;')
         left.addWidget(self.image_label, 1)
+
+        depth_caption = QLabel('深度图（伪彩色：近=暖色，远=冷色）')
+        depth_caption.setStyleSheet('color:#9aa0a6; font-size:11px;')
+        left.addWidget(depth_caption)
+        self.depth_label = QLabel('等待深度图 …\n（订阅 depth_topic）')
+        self.depth_label.setAlignment(Qt.AlignCenter)
+        self.depth_label.setMinimumSize(560, 200)
+        self.depth_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.depth_label.setStyleSheet(
+            'background:#111; color:#7a7f87; border:1px solid #3a3b40;')
+        left.addWidget(self.depth_label, 1)
 
         controls = QHBoxLayout()
         self.pause_box = QCheckBox('暂停画面（数据继续接收）')
@@ -149,6 +169,7 @@ class DashboardWindow(QMainWindow):
         else:
             self.statusBar().clearMessage()
             self._render_image()
+            self._render_depth()
 
     @property
     def paused(self) -> bool:
@@ -157,6 +178,7 @@ class DashboardWindow(QMainWindow):
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt 命名
         super().resizeEvent(event)
         self._render_image()
+        self._render_depth()
 
     # ------------------------------------------------------------------ 更新
     def update_image(self, bgr: np.ndarray) -> None:
@@ -180,6 +202,29 @@ class DashboardWindow(QMainWindow):
             pixmap = pixmap.scaled(target, Qt.KeepAspectRatio,
                                    Qt.SmoothTransformation)
         self.image_label.setPixmap(pixmap)
+
+    def update_depth(self, depth: np.ndarray) -> None:
+        """接收一帧深度图（16UC1 毫米 / 32FC1 米）。"""
+        if depth is None or depth.size == 0:
+            return
+        self._last_depth_bgr = depth_to_bgr(depth, self.depth_min_m,
+                                            self.depth_max_m)
+        if not self._paused:
+            self._render_depth()
+
+    def _render_depth(self) -> None:
+        if self._last_depth_bgr is None:
+            return
+        bgr = np.ascontiguousarray(self._last_depth_bgr)
+        height, width = bgr.shape[:2]
+        image = QImage(bgr.data, width, height, int(bgr.strides[0]),
+                       QImage.Format_BGR888).copy()
+        pixmap = QPixmap.fromImage(image)
+        target = self.depth_label.size()
+        if target.width() > 2 and target.height() > 2:
+            pixmap = pixmap.scaled(target, Qt.KeepAspectRatio,
+                                   Qt.SmoothTransformation)
+        self.depth_label.setPixmap(pixmap)
 
     def update_detections(self, payload: Optional[Dict[str, Any]]) -> None:
         """接收 ``~/detections`` 的 JSON。"""

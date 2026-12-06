@@ -41,17 +41,21 @@ from .dashboard_ui import DashboardWindow
 DEFAULT_ANNOTATED = '/rgbd_shape_detector/annotated_image'
 DEFAULT_DETECTIONS = '/rgbd_shape_detector/detections'
 DEFAULT_MATRIX = '/rgbd_shape_detector/object_matrix'
+DEFAULT_DEPTH = '/camera/camera/aligned_depth_to_color/image_raw'
 
 
 @dataclass
 class DashboardSnapshot:
     image: Optional[np.ndarray] = None
+    depth: Optional[np.ndarray] = None
     detections: Optional[Dict[str, Any]] = None
     matrix: Optional[Tuple[int, int, List[float]]] = None
     image_count: int = 0
+    depth_count: int = 0
     detection_count: int = 0
     matrix_count: int = 0
     last_image_wall: float = 0.0
+    last_depth_wall: float = 0.0
     last_detection_wall: float = 0.0
     last_matrix_wall: float = 0.0
 
@@ -80,12 +84,23 @@ class DashboardNode(Node):
         self.declare_parameter('annotated_topic', DEFAULT_ANNOTATED)
         self.declare_parameter('detections_topic', DEFAULT_DETECTIONS)
         self.declare_parameter('matrix_topic', DEFAULT_MATRIX)
+        self.declare_parameter('depth_topic', '')
+        self.declare_parameter(
+            'depth_min_m', float(json_config.get('depth_min_m', 0.05)))
+        self.declare_parameter(
+            'depth_max_m', float(json_config.get('depth_max_m', 3.0)))
         self.declare_parameter('angle_unit', 'rad')
         self.declare_parameter('refresh_hz', 15.0)
 
         self.annotated_topic = str(self.get_parameter('annotated_topic').value)
         self.detections_topic = str(self.get_parameter('detections_topic').value)
         self.matrix_topic = str(self.get_parameter('matrix_topic').value)
+        depth_param = str(self.get_parameter('depth_topic').value or '')
+        self.depth_topic = (depth_param
+                            or str(json_config.get('depth_topic', '') or '')
+                            or DEFAULT_DEPTH)
+        self.depth_min_m = float(self.get_parameter('depth_min_m').value)
+        self.depth_max_m = float(self.get_parameter('depth_max_m').value)
         self.angle_unit = str(self.get_parameter('angle_unit').value)
         self.refresh_hz = float(self.get_parameter('refresh_hz').value)
 
@@ -100,6 +115,8 @@ class DashboardNode(Node):
 
         self.create_subscription(Image, self.annotated_topic,
                                  self._on_image, qos_profile_sensor_data)
+        self.create_subscription(Image, self.depth_topic,
+                                 self._on_depth, qos_profile_sensor_data)
         self.create_subscription(String, self.detections_topic,
                                  self._on_detections, 10)
         self.create_subscription(Float64MultiArray, self.matrix_topic,
@@ -108,6 +125,7 @@ class DashboardNode(Node):
         self.get_logger().info(
             f'可视化界面已订阅:\n'
             f'  {self.annotated_topic}\n'
+            f'  {self.depth_topic}  (depth {self.depth_min_m:.2f}-{self.depth_max_m:.2f} m)\n'
             f'  {self.detections_topic}\n'
             f'  {self.matrix_topic}')
 
@@ -123,6 +141,18 @@ class DashboardNode(Node):
             self._snapshot.image = bgr
             self._snapshot.image_count += 1
             self._snapshot.last_image_wall = time.monotonic()
+
+    def _on_depth(self, msg: Image) -> None:
+        try:
+            depth = self._bridge.imgmsg_to_cv2(msg, desired_encoding='passthrough')
+        except Exception as exc:  # noqa: BLE001
+            self.get_logger().error(f'深度图转换失败: {exc}',
+                                    throttle_duration_sec=5.0)
+            return
+        with self._lock:
+            self._snapshot.depth = depth
+            self._snapshot.depth_count += 1
+            self._snapshot.last_depth_wall = time.monotonic()
 
     def _on_detections(self, msg: String) -> None:
         payload = parse_detections(msg.data)
@@ -141,12 +171,15 @@ class DashboardNode(Node):
         with self._lock:
             return DashboardSnapshot(
                 image=None if self._snapshot.image is None else self._snapshot.image.copy(),
+                depth=None if self._snapshot.depth is None else self._snapshot.depth.copy(),
                 detections=self._snapshot.detections,
                 matrix=self._snapshot.matrix,
                 image_count=self._snapshot.image_count,
+                depth_count=self._snapshot.depth_count,
                 detection_count=self._snapshot.detection_count,
                 matrix_count=self._snapshot.matrix_count,
                 last_image_wall=self._snapshot.last_image_wall,
+                last_depth_wall=self._snapshot.last_depth_wall,
                 last_detection_wall=self._snapshot.last_detection_wall,
                 last_matrix_wall=self._snapshot.last_matrix_wall,
             )
@@ -158,10 +191,8 @@ class DashboardApp:
     def __init__(self, node: DashboardNode, window: DashboardWindow) -> None:
         self.node = node
         self.window = window
-        self._rendered = (0, 0, 0)      # 已经画过的 (image, det, matrix) 计数
-        self._rate_counts = (0, 0, 0)   # 1 秒统计窗口的起点计数
-        self._rate_start = time.monotonic()
-        self._rates = (0.0, 0.0, 0.0)
+        self._rendered = (0, 0, 0, 0)      # 已画过 (image, depth, det, matrix)
+        self._start_time = time.monotonic()
         # 必须给 timer 一个父对象（或持有 DashboardApp 引用），
         # 否则对象被 GC 后定时器停掉，界面永远不刷新
         self.timer = QTimer(window)
@@ -172,34 +203,31 @@ class DashboardApp:
     def tick(self) -> None:
         snapshot = self.node.snapshot()
         now = time.monotonic()
-        counts = (snapshot.image_count, snapshot.detection_count,
-                  snapshot.matrix_count)
+        counts = (snapshot.image_count, snapshot.depth_count,
+                  snapshot.detection_count, snapshot.matrix_count)
 
-        # 3 秒窗口统计频率，避免逐 tick 抖动（数据 3 Hz、定时器 15 Hz 时尤其明显）
-        elapsed = now - self._rate_start
-        if elapsed >= 3.0:
-            self._rates = tuple((c - start) / elapsed
-                                for c, start in zip(counts, self._rate_counts))
-            self._rate_start = now
-            self._rate_counts = counts
-        fps_image, fps_det, fps_matrix = self._rates
+        # 用启动以来的平均频率：稳定、不会因为某个 3 秒窗口没收到消息而闪成 0
+        elapsed = max(now - self._start_time, 1e-6)
+        fps_image, fps_depth, fps_det, fps_matrix = (c / elapsed for c in counts)
 
         # 只有来了新数据才刷新界面：否则每个 tick 都重复缩放同一帧，白烧 CPU
         if counts[0] != self._rendered[0] and snapshot.image is not None:
             self.window.update_image(snapshot.image)
-        if counts[1] != self._rendered[1] and snapshot.detections is not None:
+        if counts[1] != self._rendered[1] and snapshot.depth is not None:
+            self.window.update_depth(snapshot.depth)
+        if counts[2] != self._rendered[2] and snapshot.detections is not None:
             self.window.update_detections(snapshot.detections)
-        if counts[2] != self._rendered[2] and snapshot.matrix is not None:
+        if counts[3] != self._rendered[3] and snapshot.matrix is not None:
             self.window.update_matrix(*snapshot.matrix)
         self._rendered = counts
 
         def _fmt(rate: float) -> str:
             return f'{rate:.1f} Hz' if rate >= 0.05 else '空闲'
 
-        status = (f'图像 {_fmt(fps_image)} · 检测 {_fmt(fps_det)} · '
-                  f'矩阵 {_fmt(fps_matrix)} · '
-                  f'累计 {snapshot.image_count}/{snapshot.detection_count}/'
-                  f'{snapshot.matrix_count}')
+        status = (f'彩色 {_fmt(fps_image)} · 深度 {_fmt(fps_depth)} · '
+                  f'检测 {_fmt(fps_det)} · 矩阵 {_fmt(fps_matrix)} · '
+                  f'累计 {snapshot.image_count}/{snapshot.depth_count}/'
+                  f'{snapshot.detection_count}/{snapshot.matrix_count}')
         if snapshot.last_image_wall > 0.0:
             status += f' · 最近图像 {now - snapshot.last_image_wall:.1f}s 前'
         else:
@@ -268,7 +296,9 @@ def main(args: Optional[List[str]] = None) -> int:
         return 3
 
     _install_signal_handlers(app)
-    window = DashboardWindow(angle_unit=node.angle_unit)
+    window = DashboardWindow(angle_unit=node.angle_unit,
+                             depth_min_m=node.depth_min_m,
+                             depth_max_m=node.depth_max_m)
     window.app = DashboardApp(node, window)  # 挂在窗口上，避免定时器被 GC
     thread = threading.Thread(target=_spin, args=(node,), daemon=True)
     thread.start()

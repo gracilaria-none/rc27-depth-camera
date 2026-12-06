@@ -59,7 +59,10 @@ def generate_launch_description() -> LaunchDescription:
         executable='dashboard',
         name='rgbd_dashboard',
         output='screen',
-        parameters=[{'config_file': detector_config}],
+        parameters=[{
+            'config_file': detector_config,
+            'depth_topic': SIM_NS + '/aligned_depth_to_color/image_raw',
+        }],
         condition=IfCondition(LaunchConfiguration('dashboard')),
     )
 

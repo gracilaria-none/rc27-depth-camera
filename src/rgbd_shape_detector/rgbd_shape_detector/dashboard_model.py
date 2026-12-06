@@ -5,6 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import cv2
+import numpy as np
+
 #: 物体类型码 -> 中文名（与 object_matrix.TYPE_CODES 对应）
 TYPE_LABELS: Dict[int, str] = {
     0: '未知',
@@ -120,3 +123,26 @@ def matrix_text(rows: int, cols: int, data: Sequence[float],
     if cols != 3:
         lines.append(f'注意：列数 {cols} 不是 3（期望 [类型码, 距离, 角度]）')
     return '\n'.join(lines)
+
+
+def depth_to_bgr(image, min_m: float = 0.05, max_m: float = 3.0) -> np.ndarray:
+    """把深度图转成伪彩色 BGR。
+
+    * ``uint16`` 按毫米解释（RealSense ``16UC1``），``float32`` 按米解释；
+    * 无效值（0 / NaN / inf）画成黑色；
+    * 颜色范围由 ``[min_m, max_m]`` 线性映射到 JET 色表（近=暖色，远=冷色）。
+    """
+    arr = np.asarray(image)
+    if arr.ndim != 2 or arr.size == 0:
+        return np.zeros((2, 2, 3), dtype=np.uint8)
+    if arr.dtype == np.uint16:
+        meters = arr.astype(np.float32) * 0.001
+    else:
+        meters = arr.astype(np.float32)
+    invalid = ~np.isfinite(meters) | (meters <= 0.0)
+    span = max(float(max_m) - float(min_m), 1e-6)
+    norm = np.clip((meters - float(min_m)) / span, 0.0, 1.0)
+    gray = np.nan_to_num(norm * 255.0, nan=0.0).astype(np.uint8)
+    bgr = cv2.applyColorMap(gray, cv2.COLORMAP_JET)
+    bgr[invalid] = (0, 0, 0)
+    return bgr

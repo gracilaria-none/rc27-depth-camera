@@ -178,8 +178,18 @@ ros2 run rgbd_shape_detector benchmark_synthetic --trials 60 --mode color
 
 ![可视化界面](docs/dashboard.png)
 
-一个 PyQt5 窗口，左边是标注图，右边是检测摘要、目标表格和 N×3 物体矩阵，底部状态栏显示
-图像/检测/矩阵频率与累计帧数。只订阅、不发布，也不改检测参数。
+> 截图在负载较高的虚拟机上采集，帧率偏低；实际机器人上标注图/深度均为 10 Hz。
+
+一个 PyQt5 窗口：左边**上下两栏**分别是标注图和深度伪彩色图（近=暖色、远=冷色，无效点黑
+色），右边是检测摘要、目标表格和 N×3 物体矩阵，底部状态栏显示**彩色 / 深度 / 检测 / 矩阵**
+四路频率与累计帧数。只订阅、不发布，也不改检测参数。
+
+深度图默认取 JSON 里的 `depth_topic`（和检测节点用的同一路对齐深度）；也可以单独指定：
+
+```bash
+ros2 run rgbd_shape_detector dashboard --ros-args -p depth_topic:=/camera/camera/aligned_depth_to_color/image_raw
+ros2 run rgbd_shape_detector dashboard --ros-args -p depth_min_m:=0.1 -p depth_max_m:=1.5   # 改伪彩色范围
+```
 
 ```bash
 # 单独打开窗口（检测节点已在运行时）

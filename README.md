@@ -323,6 +323,7 @@ source install/setup.bash
 ros2 launch rgbd_single_cube_only cube_only.launch.py
 ```
 
+距离用**已知边长 + 可见面片**估计物体中心（考虑转角），不是可见表面的距离。
 话题在 `/rgbd_cube_only/...`（JSON、N×3 矩阵、标注图、markers），监控界面复用
 `rgbd_shape_detector` 的 dashboard。详见
 [`src/rgbd_single_cube_only/README.md`](src/rgbd_single_cube_only/README.md)。

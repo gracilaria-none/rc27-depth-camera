@@ -323,6 +323,19 @@ class DetectorCore:
                     cube_size, cube_aspect = size, aspect
                     size_class, size_error, size_matches = cls, err, matches
 
+        # 距离用「已知边长 + 可见面片」估计的物体中心（考虑转角），
+        # 而不是可见点云的中位点（物体转动时后者会偏近）
+        known_size = 0.0
+        if size_matches:
+            known_size = self.cfg.cube_sizes.size_of(ColorClass(size_matches[0]))
+        elif size_class != ColorClass.UNKNOWN:
+            known_size = self.cfg.cube_sizes.size_of(size_class)
+        elif cube_size > 0.0:
+            known_size = cube_size
+        if shape_result.shape == ShapeClass.CUBE:
+            centroid = self._object_center(pts, shape_result.facets, known_size)
+            distance = float(np.linalg.norm(centroid))
+
         # 几何优先：尺寸唯一匹配某一类时，用它作为颜色类别（L-003）
         # 例：200 mm 的方块在 ROBOCON 里就是半红半蓝的塔顶，即使只看到红色一面。
         color_conflict = False
@@ -384,6 +397,53 @@ class DetectorCore:
             mask=mask,
             shape_result=shape_result,
         )
+
+    @staticmethod
+    def _object_center(points: np.ndarray, facets: Sequence,
+                       known_size_m: float) -> np.ndarray:
+        """用可见面片 + 已知边长估计立方体中心（考虑物体转角）。
+
+        每个可见面片的平面是 ``n·p = d``（n 指向相机，所以 d < 0）。立方体中心
+        在该面片内侧 ``known_size/2`` 处，即满足 ``n·c = d - known_size/2``。
+        取最多 3 个不同朝向的面片做最小二乘，再用一个很弱的弹簧把切向位置钉在
+        可见点中位点上（lambda=0.01，只影响法向上的平移量）。
+
+        这样即使物体转过角度、只看到一个面，距离也是到**中心**的，而不是到
+        可见表面的中位点。
+        """
+        median = np.median(points, axis=0)
+        if known_size_m <= 0.0 or not facets:
+            return median
+        planes = []
+        cos_dup = math.cos(math.radians(15.0))
+        for normal, offset, _ratio in facets:
+            n = np.asarray(normal, dtype=float)
+            norm = float(np.linalg.norm(n))
+            if norm < 1e-9:
+                continue
+            n = n / norm
+            d = float(offset)
+            if d > 0.0:
+                # 相机在原点，可见面的外法向应让相机落在外侧（d < 0）
+                n, d = -n, -d
+            if any(abs(float(n @ other)) > cos_dup for other, _ in planes):
+                continue
+            planes.append((n, d))
+            if len(planes) >= 3:
+                break
+        if not planes:
+            return median
+        lam = 0.01
+        matrix = lam * np.eye(3)
+        rhs = lam * median
+        half = 0.5 * float(known_size_m)
+        for n, d in planes:
+            matrix += np.outer(n, n)
+            rhs += (d - half) * n
+        try:
+            return np.linalg.solve(matrix, rhs)
+        except np.linalg.LinAlgError:
+            return median
 
     @staticmethod
     def _estimate_cube_size(points: np.ndarray,

@@ -52,6 +52,13 @@ class CubeSizeSpec:
                 out.append((color, size))
         return out
 
+    def size_of(self, color_class: ColorClass) -> float:
+        """返回某一类的配置边长（米），未配置返回 0。"""
+        for color, size in self.entries():
+            if color == color_class:
+                return float(size)
+        return 0.0
+
     def classify(self, size_m: float) -> Tuple[ColorClass, float, List[str]]:
         """按尺寸判颜色类。
 

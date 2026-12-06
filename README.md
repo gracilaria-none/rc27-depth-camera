@@ -8,7 +8,7 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
 
 | 分支 | 类型 | 交付物 | 一句话效果 |
 | --- | --- | --- | --- |
-| [`rgbd_single_shape_detector`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_shape_detector) | ROS 2 包 | RGB-D 单体方块/球识别 | 深度找物体 + RGB 判红/蓝/混合，按 350/350/200 mm 尺寸校验；发布 JSON / N×3 矩阵 / 标注图，带 PyQt5 监控界面；**只识别单体摆放，叠放不识别** |
+| [`rgbd_single_shape_detector`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_shape_detector) | ROS 2 包 ×2 | RGB-D 单体识别 + 三类立方体严格版 | 深度找物体 + RGB 判红/蓝/混合，按 350/350/200 mm 尺寸校验；发布 JSON / N×3 矩阵 / 标注图，带 PyQt5 监控界面；**只识别单体摆放，叠放不识别** |
 
 ## 各交付物的具体效果
 
@@ -28,6 +28,16 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
 - **限制**：只识别**单体摆放**的物体；两个方块叠放时点云会合并成一块、整摞被过滤，
   两个都不报（详见分支 README 的 1.2 节）；
 - 117 个测试，D435 真机验证。
+
+分支里还有严格版 **`rgbd_single_cube_only`**：复用同一套深度优先流程，但只发布
+红色/蓝色（0.35 m）和红蓝混色（0.20 m）三种规定立方体；球体、未知形状、其他颜色、
+边长不匹配的全部丢弃。单独启动：
+
+```bash
+ros2 launch rgbd_single_cube_only cube_only.launch.py
+```
+
+话题在 `/rgbd_cube_only/...`，监控界面复用同一 dashboard；过滤器单测 5 个。
 
 ## 取用与安装
 

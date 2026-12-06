@@ -308,3 +308,20 @@ ros2 run rgbd_shape_detector benchmark_synthetic --trials 100
 # 结果话题
 ros2 topic echo /rgbd_shape_detector/detections --once
 rqt_image_view /rgbd_shape_detector/annotated_image
+```
+
+
+### 8.1 只认三类规定立方体的严格版（`rgbd_single_cube_only`）
+
+同一工作区里还有一个严格版包：复用上面的深度优先流程，但**只发布**红色/蓝色（0.35 m）
+和红蓝混色（0.20 m）三种规定立方体；球体、未知形状、其他颜色、边长不匹配的全部丢弃。
+
+```bash
+colcon build --packages-select rgbd_single_cube_only --symlink-install
+source install/setup.bash
+ros2 launch rgbd_single_cube_only cube_only.launch.py
+```
+
+话题在 `/rgbd_cube_only/...`（JSON、N×3 矩阵、标注图、markers），监控界面复用
+`rgbd_shape_detector` 的 dashboard。详见
+[`src/rgbd_single_cube_only/README.md`](src/rgbd_single_cube_only/README.md)。

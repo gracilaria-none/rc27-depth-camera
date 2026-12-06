@@ -10,6 +10,7 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
 | --- | --- | --- | --- |
 | [`rgbd_single_shape_detector`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_shape_detector) | ROS 2 包 | RGB-D 单体方块/球识别 | 深度找物体 + RGB 判红/蓝/混合，按 350/350/200 mm 尺寸校验；发布 JSON / N×3 矩阵 / 标注图，带 PyQt5 监控界面；**只识别单体摆放，叠放不识别** |
 | [`rgbd_single_cube_only`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_cube_only) | ROS 2 包 | 三类规定立方体严格版 | **独立包**，只输出红/蓝（0.35 m）和红蓝混色（0.20 m）三种立方体；距离用已知边长估计**几何中心** |
+| [`rgbd_cube_and_tower`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_cube_and_tower) | ROS 2 包 | 单立方体 + 叠放/塔 | 三类规定单立方体 + 蓝红/红蓝/蓝蓝/红红叠放 + 红塔/蓝塔（塔色由小立方体上半决定）；**独立包**，允许上下层横向错位 |
 
 ## 各交付物的具体效果
 
@@ -50,6 +51,24 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
 - **配置**：`src/rgbd_single_cube_only/config/cube_only.json`；
 - 10 个测试，D435 真机验证（红 1.30 m / 蓝 1.84 m / 混色 0.73 m）。
 
+
+### `rgbd_cube_and_tower` · 单立方体 + 叠放/塔
+
+**独立包**（不依赖其他包）。在保留三类单立方体的基础上，新增叠放：
+
+| 类别 | 条件 |
+| --- | --- |
+| 蓝红叠放 | 两层 0.35 m：下蓝上红 |
+| 红蓝叠放 | 两层 0.35 m：下红上蓝 |
+| 蓝蓝叠放 | 两层 0.35 m：上下都蓝 |
+| 红红叠放 | 两层 0.35 m：上下都红 |
+| 红塔 / 蓝塔 | 0.35 + 0.35 + 0.20 m，塔色由 0.20 m 小立方体**上半**（顶面 + 侧面上半）决定 |
+
+- **叠放判定**：高度 ≥ 0.55 m 的连通域按高度分层（0.70 m 两层 / 0.90 m 完整塔，容差 ±0.12 m），逐层取红蓝占比；
+- **允许错位**：每层各自用面片 + 已知边长估中心，叠放体中心 = 各层中心平均；
+- **输出**：`/rgbd_cube_and_tower/...`；矩阵类型码 20–25（20 蓝红、21 红蓝、22 蓝蓝、23 红红、24 红塔、25 蓝塔）；
+- 22 个测试（含两层四类、红/蓝塔、上下层错位、中心距离）。
+
 ## 取用与安装
 
 `main` 上没有代码。按需要的交付物 checkout 对应分支：
@@ -70,6 +89,14 @@ source /opt/ros/jazzy/setup.bash
 colcon build --packages-select rgbd_single_cube_only --symlink-install
 source install/setup.bash
 ros2 launch rgbd_single_cube_only cube_only.launch.py
+
+# 单立方体 + 叠放/塔（独立包）
+git clone -b rgbd_cube_and_tower git@github.com:gracilaria-none/rc27-depth-camera.git
+cd rc27-depth-camera
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select rgbd_cube_and_tower --symlink-install
+source install/setup.bash
+ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py
 ```
 
 各分支 README 有该交付物的完整安装步骤与验证方法。

@@ -24,6 +24,8 @@
   "log_detections": true,
   "_comment_matrix": "物体矩阵话题 ~/object_matrix：Float64MultiArray，layout=矩阵大小，data=N x 3 = [类型码, 距离m, 角度]",
   "publish_object_matrix": true,
+  "_comment_dashboard": "可视化界面开关：true = 启动 dashboard 时自动打开窗口；false = 不打开（机器人无显示器时设 false）",
+  "enable_dashboard": true,
   "_comment_angle": "角度基准：0 = 相机 +X（相机朝前装时即机器人右侧面正方向），正值朝前；angle_in_degrees=false 用弧度",
   "angle_reference_deg": 0.0,
   "angle_in_degrees": false,

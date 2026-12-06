@@ -44,6 +44,15 @@ def generate_launch_description() -> LaunchDescription:
         parameters=[{'config_file': detector_config}],
     )
 
+    dashboard = Node(
+        package='rgbd_shape_detector',
+        executable='dashboard',
+        name='rgbd_dashboard',
+        output='screen',
+        parameters=[{'config_file': detector_config}],
+        condition=IfCondition(LaunchConfiguration('dashboard')),
+    )
+
     rviz_config = os.path.join(detector_share, 'rviz', 'detector.rviz')
     rviz = Node(
         package='rviz2',
@@ -66,7 +75,12 @@ def generate_launch_description() -> LaunchDescription:
             description='深度流 <宽>x<高>x<帧率>'),
         DeclareLaunchArgument('rviz', default_value='false',
                               description='是否同时打开 RViz2'),
+        DeclareLaunchArgument(
+            'dashboard', default_value='true',
+            description='是否打开可视化界面（还受 JSON 的 enable_dashboard 控制）'),
+
         camera,
         detector,
+        dashboard,
         rviz,
     ])

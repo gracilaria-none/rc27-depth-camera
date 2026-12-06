@@ -1,0 +1,286 @@
+"""可视化界面节点：订阅检测结果，用 PyQt5 窗口显示。
+
+设计
+----
+* ROS 回调在单独的线程里 spin，只把最新数据放进带锁的 ``_state``；
+* Qt 主线程用 QTimer 定时取快照刷新界面（跨线程不碰 Qt 对象）；
+* 只读：不发布任何话题，不改检测参数。
+
+运行::
+
+    ros2 run rgbd_shape_detector dashboard
+    ros2 launch rgbd_shape_detector dashboard.launch.py
+    ros2 launch rgbd_shape_detector dashboard.launch.py demo:=true   # 同时起仿真
+"""
+
+from __future__ import annotations
+
+import signal
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import rclpy
+from cv_bridge import CvBridge
+from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtWidgets import QApplication
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Image
+from std_msgs.msg import Float64MultiArray, String
+
+from .config_loader import (ConfigError, default_config_path,
+                            load_config_file, merge_with_defaults)
+from .dashboard_model import matrix_from_msg, parse_detections
+from .dashboard_ui import DashboardWindow
+
+DEFAULT_ANNOTATED = '/rgbd_shape_detector/annotated_image'
+DEFAULT_DETECTIONS = '/rgbd_shape_detector/detections'
+DEFAULT_MATRIX = '/rgbd_shape_detector/object_matrix'
+
+
+@dataclass
+class DashboardSnapshot:
+    image: Optional[np.ndarray] = None
+    detections: Optional[Dict[str, Any]] = None
+    matrix: Optional[Tuple[int, int, List[float]]] = None
+    image_count: int = 0
+    detection_count: int = 0
+    matrix_count: int = 0
+    last_image_wall: float = 0.0
+    last_detection_wall: float = 0.0
+    last_matrix_wall: float = 0.0
+
+
+class DashboardNode(Node):
+    """只订阅、不发布的监控节点。"""
+
+    def __init__(self) -> None:
+        super().__init__('rgbd_dashboard')
+        self.declare_parameter('config_file', '')
+        config_path = str(self.get_parameter('config_file').value or '') \
+            or (default_config_path() or '')
+        json_config = {}
+        if config_path:
+            try:
+                json_config = merge_with_defaults(load_config_file(config_path))
+                self.get_logger().info(f'可视化界面配置: {config_path}')
+            except ConfigError as exc:
+                self.get_logger().warn(
+                    f'可视化界面读取配置失败（用内置默认值）: {exc}')
+        # JSON 里的开关作为参数默认值；ROS 覆盖（-p）仍然优先
+        self.declare_parameter('enable_dashboard',
+                               bool(json_config.get('enable_dashboard', True)))
+        self.enable_dashboard = bool(
+            self.get_parameter('enable_dashboard').value)
+        self.declare_parameter('annotated_topic', DEFAULT_ANNOTATED)
+        self.declare_parameter('detections_topic', DEFAULT_DETECTIONS)
+        self.declare_parameter('matrix_topic', DEFAULT_MATRIX)
+        self.declare_parameter('angle_unit', 'rad')
+        self.declare_parameter('refresh_hz', 15.0)
+
+        self.annotated_topic = str(self.get_parameter('annotated_topic').value)
+        self.detections_topic = str(self.get_parameter('detections_topic').value)
+        self.matrix_topic = str(self.get_parameter('matrix_topic').value)
+        self.angle_unit = str(self.get_parameter('angle_unit').value)
+        self.refresh_hz = float(self.get_parameter('refresh_hz').value)
+
+        self._bridge = CvBridge()
+        self._lock = threading.Lock()
+        self._snapshot = DashboardSnapshot()
+
+        if not self.enable_dashboard:
+            self.get_logger().info(
+                '可视化界面已禁用（enable_dashboard=false），不创建窗口')
+            return
+
+        self.create_subscription(Image, self.annotated_topic,
+                                 self._on_image, qos_profile_sensor_data)
+        self.create_subscription(String, self.detections_topic,
+                                 self._on_detections, 10)
+        self.create_subscription(Float64MultiArray, self.matrix_topic,
+                                 self._on_matrix, 10)
+
+        self.get_logger().info(
+            f'可视化界面已订阅:\n'
+            f'  {self.annotated_topic}\n'
+            f'  {self.detections_topic}\n'
+            f'  {self.matrix_topic}')
+
+    # ------------------------------------------------------------------ 回调
+    def _on_image(self, msg: Image) -> None:
+        try:
+            bgr = self._bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
+        except Exception as exc:  # noqa: BLE001 - 单帧失败不应杀界面
+            self.get_logger().error(f'标注图转换失败: {exc}',
+                                    throttle_duration_sec=5.0)
+            return
+        with self._lock:
+            self._snapshot.image = bgr
+            self._snapshot.image_count += 1
+            self._snapshot.last_image_wall = time.monotonic()
+
+    def _on_detections(self, msg: String) -> None:
+        payload = parse_detections(msg.data)
+        with self._lock:
+            self._snapshot.detections = payload
+            self._snapshot.detection_count += 1
+            self._snapshot.last_detection_wall = time.monotonic()
+
+    def _on_matrix(self, msg: Float64MultiArray) -> None:
+        with self._lock:
+            self._snapshot.matrix = matrix_from_msg(msg)
+            self._snapshot.matrix_count += 1
+            self._snapshot.last_matrix_wall = time.monotonic()
+
+    def snapshot(self) -> DashboardSnapshot:
+        with self._lock:
+            return DashboardSnapshot(
+                image=None if self._snapshot.image is None else self._snapshot.image.copy(),
+                detections=self._snapshot.detections,
+                matrix=self._snapshot.matrix,
+                image_count=self._snapshot.image_count,
+                detection_count=self._snapshot.detection_count,
+                matrix_count=self._snapshot.matrix_count,
+                last_image_wall=self._snapshot.last_image_wall,
+                last_detection_wall=self._snapshot.last_detection_wall,
+                last_matrix_wall=self._snapshot.last_matrix_wall,
+            )
+
+
+class DashboardApp:
+    """把节点快照定时刷到窗口上（只在 Qt 主线程执行）。"""
+
+    def __init__(self, node: DashboardNode, window: DashboardWindow) -> None:
+        self.node = node
+        self.window = window
+        self._rendered = (0, 0, 0)      # 已经画过的 (image, det, matrix) 计数
+        self._rate_counts = (0, 0, 0)   # 1 秒统计窗口的起点计数
+        self._rate_start = time.monotonic()
+        self._rates = (0.0, 0.0, 0.0)
+        # 必须给 timer 一个父对象（或持有 DashboardApp 引用），
+        # 否则对象被 GC 后定时器停掉，界面永远不刷新
+        self.timer = QTimer(window)
+        self.timer.timeout.connect(self.tick)
+        period_ms = int(1000.0 / max(1.0, node.refresh_hz))
+        self.timer.start(max(10, period_ms))
+
+    def tick(self) -> None:
+        snapshot = self.node.snapshot()
+        now = time.monotonic()
+        counts = (snapshot.image_count, snapshot.detection_count,
+                  snapshot.matrix_count)
+
+        # 3 秒窗口统计频率，避免逐 tick 抖动（数据 3 Hz、定时器 15 Hz 时尤其明显）
+        elapsed = now - self._rate_start
+        if elapsed >= 3.0:
+            self._rates = tuple((c - start) / elapsed
+                                for c, start in zip(counts, self._rate_counts))
+            self._rate_start = now
+            self._rate_counts = counts
+        fps_image, fps_det, fps_matrix = self._rates
+
+        # 只有来了新数据才刷新界面：否则每个 tick 都重复缩放同一帧，白烧 CPU
+        if counts[0] != self._rendered[0] and snapshot.image is not None:
+            self.window.update_image(snapshot.image)
+        if counts[1] != self._rendered[1] and snapshot.detections is not None:
+            self.window.update_detections(snapshot.detections)
+        if counts[2] != self._rendered[2] and snapshot.matrix is not None:
+            self.window.update_matrix(*snapshot.matrix)
+        self._rendered = counts
+
+        def _fmt(rate: float) -> str:
+            return f'{rate:.1f} Hz' if rate >= 0.05 else '空闲'
+
+        status = (f'图像 {_fmt(fps_image)} · 检测 {_fmt(fps_det)} · '
+                  f'矩阵 {_fmt(fps_matrix)} · '
+                  f'累计 {snapshot.image_count}/{snapshot.detection_count}/'
+                  f'{snapshot.matrix_count}')
+        if snapshot.last_image_wall > 0.0:
+            status += f' · 最近图像 {now - snapshot.last_image_wall:.1f}s 前'
+        else:
+            status += ' · 等待 annotated_image（先启动检测节点）'
+        if self.window.paused:
+            status = '已暂停 · ' + status
+        self.window.set_status(status)
+
+
+def _install_signal_handlers(app: QApplication) -> None:
+    """Qt 事件循环里 Python 的 SIGINT 不会立刻生效，这里显式转成 app.quit()。"""
+    def _handler(signum, frame):  # noqa: ARG001
+        app.quit()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, _handler)
+        except (ValueError, OSError):
+            pass
+
+
+def _spin(node: Node) -> None:
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+
+
+def _shutdown(node: Node, thread: threading.Thread) -> None:
+    rclpy.try_shutdown()
+    thread.join(timeout=2.0)
+    try:
+        node.destroy_node()
+    except Exception:  # noqa: BLE001 - 关闭阶段 context 可能已失效
+        pass
+
+
+def main(args: Optional[List[str]] = None) -> int:
+    rclpy.init(args=args)
+    try:
+        node = DashboardNode()
+    except Exception as exc:  # noqa: BLE001
+        print(f'[dashboard] 节点初始化失败: {exc}', file=sys.stderr)
+        rclpy.try_shutdown()
+        return 2
+
+    if not node.enable_dashboard:
+        rclpy.try_shutdown()
+        try:
+            node.destroy_node()
+        except Exception:  # noqa: BLE001
+            pass
+        return 0
+
+    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+    try:
+        app = QApplication([sys.argv[0]])
+    except Exception as exc:  # noqa: BLE001 - 没有显示环境时给出明确提示
+        print(f'[dashboard] 无法创建 Qt 窗口: {exc}', file=sys.stderr)
+        print('[dashboard] 需要图形桌面（DISPLAY / WAYLAND_DISPLAY）；'
+              '纯 SSH 会话请先开启 X11 转发或改用 ros2 topic echo。', file=sys.stderr)
+        rclpy.try_shutdown()
+        try:
+            node.destroy_node()
+        except Exception:  # noqa: BLE001
+            pass
+        return 3
+
+    _install_signal_handlers(app)
+    window = DashboardWindow(angle_unit=node.angle_unit)
+    window.app = DashboardApp(node, window)  # 挂在窗口上，避免定时器被 GC
+    thread = threading.Thread(target=_spin, args=(node,), daemon=True)
+    thread.start()
+    app.aboutToQuit.connect(lambda: _shutdown(node, thread))
+    window.show()
+    try:
+        return int(app.exec_())
+    finally:
+        if rclpy.ok():
+            rclpy.try_shutdown()
+        thread.join(timeout=2.0)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

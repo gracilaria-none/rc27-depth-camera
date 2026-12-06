@@ -149,3 +149,29 @@ def test_top_level_must_be_object(tmp_path):
     path = write_json(tmp_path, '[1, 2, 3]')
     with pytest.raises(ConfigError, match='顶层'):
         load_config_file(path)
+
+
+# ------------------------------------------------------- 可视化界面开关
+def test_enable_dashboard_default_true():
+    assert DEFAULT_CONFIG['enable_dashboard'] is True
+    assert merge_with_defaults({})['enable_dashboard'] is True
+
+
+def test_enable_dashboard_can_be_disabled(tmp_path):
+    path = write_json(tmp_path, {'enable_dashboard': False})
+    assert load_config_file(path)['enable_dashboard'] is False
+    # 0/1 也接受（和现有 bool 参数一致）
+    path = write_json(tmp_path, {'enable_dashboard': 0})
+    assert load_config_file(path)['enable_dashboard'] is False
+
+
+def test_enable_dashboard_rejects_non_bool(tmp_path):
+    path = write_json(tmp_path, {'enable_dashboard': 'yes'})
+    with pytest.raises(ConfigError):
+        load_config_file(path)
+
+
+def test_shipped_json_has_enable_dashboard():
+    with open(SRC_JSON, encoding='utf-8') as f:
+        data = json.load(f)
+    assert data.get('enable_dashboard') is True

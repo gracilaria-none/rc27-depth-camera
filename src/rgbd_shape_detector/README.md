@@ -174,6 +174,37 @@ ros2 run rgbd_shape_detector benchmark_synthetic --trials 100 --noise-std-mm 4
 ros2 run rgbd_shape_detector benchmark_synthetic --trials 60 --mode color
 ```
 
+### 4.7 可视化界面（只读监控）
+
+![可视化界面](docs/dashboard.png)
+
+一个 PyQt5 窗口，左边是标注图，右边是检测摘要、目标表格和 N×3 物体矩阵，底部状态栏显示
+图像/检测/矩阵频率与累计帧数。只订阅、不发布，也不改检测参数。
+
+```bash
+# 单独打开窗口（检测节点已在运行时）
+ros2 launch rgbd_shape_detector dashboard.launch.py
+
+# 没有相机：同时启动 ROBOCON 仿真 + 检测 + 窗口（一条命令）
+ros2 launch rgbd_shape_detector dashboard.launch.py demo:=true
+
+# 真机：camera_with_detector.launch.py 默认就会带窗口，不需要时：
+ros2 launch rgbd_shape_detector camera_with_detector.launch.py dashboard:=false
+
+# 直接跑节点 / 换话题
+ros2 run rgbd_shape_detector dashboard
+ros2 run rgbd_shape_detector dashboard --ros-args -p annotated_topic:=/other/image
+```
+
+**开关在 JSON 里**：`detector_config.json` 的 `"enable_dashboard": true`。
+
+- `true`（默认）：启动界面节点时创建窗口；
+- `false`：界面节点打一条日志后直接退出（返回 0），不创建窗口——机器人上没有显示器时设成
+  `false` 即可；
+- 临时覆盖：`ros2 run rgbd_shape_detector dashboard --ros-args -p enable_dashboard:=false`。
+
+窗口是纯订阅端，关掉它不影响检测；Ctrl+C 或直接关窗口都会正常退出，不残留进程。
+
 ---
 
 ## 5. 话题接口

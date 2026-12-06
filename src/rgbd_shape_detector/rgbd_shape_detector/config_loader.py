@@ -55,6 +55,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     'log_detections': True,
     # 物体矩阵话题：N x 3 = [类型码, 距离m, 相对右侧面正方向的角度]
     'publish_object_matrix': True,
+    # 可视化界面：false 时 dashboard 节点不创建窗口（无显示器的机器人上设 false）
+    'enable_dashboard': True,
     'angle_reference_deg': 0.0,
     'angle_in_degrees': False,
     # ---------------- 深度 ----------------

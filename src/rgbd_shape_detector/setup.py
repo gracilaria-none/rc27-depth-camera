@@ -27,6 +27,7 @@ setup(
             'detector_node = rgbd_shape_detector.detector_node:main',
             'scene_simulator = rgbd_shape_detector.scene_simulator:main',
             'benchmark_synthetic = rgbd_shape_detector.benchmark_synthetic:main',
+            'dashboard = rgbd_shape_detector.dashboard_node:main',
         ],
     },
 )

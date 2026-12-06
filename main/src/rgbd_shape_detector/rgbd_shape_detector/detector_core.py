@@ -336,6 +336,15 @@ class DetectorCore:
                 color_source = 'size'
                 color = geometry_color
 
+        # 双色类别必须和尺寸一致：尺寸不匹配 mixed 时，双色按主导颜色回退
+        # （报告 L-003：35cm 的双色立方体不能发布成 20cm 的混色类型）
+        if (color == ColorClass.MIXED
+                and shape_result.shape == ShapeClass.CUBE
+                and self.cfg.cube_sizes.configured()
+                and 'mixed' not in size_matches):
+            color = ColorClass.RED if red_ratio >= blue_ratio else ColorClass.BLUE
+            color_conflict = True
+
         # 颜色置信度：纯色时看占比，双色时看弱侧占比
         if color == ColorClass.MIXED:
             color_conf = float(min(red_ratio, blue_ratio) / 0.5)
@@ -459,8 +468,9 @@ class DetectorCore:
                 # 比较平方距离，省掉 30 万像素的 sqrt
                 dist_sq = np.einsum('...i,...i->...', delta, delta)
                 jump = pair & (np.isnan(dist_sq) | (dist_sq > jump_sq))
-            # 两侧都去掉：只去掉一侧会留下 1px 缝，8 邻域会从对角绕过去
-            jump_other = cls._shift_image(jump.astype(np.uint8), dy, dx) > 0
+            # 两侧都去掉：只去掉一侧会留下 1px 缝，8 邻域会从对角绕过去。
+            # 注意要朝“邻点那侧”平移，方向和取邻点时相反
+            jump_other = cls._shift_image(jump.astype(np.uint8), -dy, -dx) > 0
             out &= ~(jump | jump_other)
         return out
 

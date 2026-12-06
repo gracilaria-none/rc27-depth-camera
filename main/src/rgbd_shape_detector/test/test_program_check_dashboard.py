@@ -15,15 +15,19 @@ def test_dashboard_keeps_depth_matched_to_displayed_rgb():
     rgb.header.stamp.sec = matched_depth.header.stamp.sec = 10
     later_depth.header.stamp.sec = 12
 
-    with rclpy.init():
-        node = DashboardNode()
-        try:
-            node._on_depth(matched_depth)
-            node._on_image(rgb)
-            np.testing.assert_array_equal(node.snapshot().depth, 1000)
-            node._on_depth(later_depth)
-            snapshot = node.snapshot()
-            if snapshot.image is not None and snapshot.depth is not None:
-                np.testing.assert_array_equal(snapshot.depth, 1000)
-        finally:
-            node.destroy_node()
+    own_context = not rclpy.ok()
+    if own_context:
+        rclpy.init()
+    node = DashboardNode()
+    try:
+        node._on_depth(matched_depth)
+        node._on_image(rgb)
+        np.testing.assert_array_equal(node.snapshot().depth, 1000)
+        node._on_depth(later_depth)
+        snapshot = node.snapshot()
+        if snapshot.image is not None and snapshot.depth is not None:
+            np.testing.assert_array_equal(snapshot.depth, 1000)
+    finally:
+        node.destroy_node()
+        if own_context:
+            rclpy.shutdown()

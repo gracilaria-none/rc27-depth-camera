@@ -1,7 +1,7 @@
 """Regression cases for the shape and RGB/size audit findings."""
 
 from rgbd_shape_detector.depth_first import CubeSizeSpec
-from rgbd_shape_detector.detection import PlaneFit, ShapeClass, ShapeFeatures, SphereFit
+from rgbd_shape_detector.detection import ColorClass, PlaneFit, ShapeClass, ShapeFeatures, SphereFit
 from rgbd_shape_detector.detector_core import DetectorConfig, DetectorCore
 from rgbd_shape_detector.geometry import CameraIntrinsics
 from rgbd_shape_detector.object_matrix import TYPE_CODES, object_type_code
@@ -28,12 +28,11 @@ def test_mixed_cube_type_requires_matching_mixed_size():
                             width=640, height=480)
     scene = Scene([SceneObject('cube', 'mixed', (0, 0.325, 1.55), 0.35,
                                (0, 0.20, 0))], ground=True, ground_y=0.5)
-    rgb, depth = render_scene(scene, intr, seed=21)
+    rgb, depth_mm = render_scene(scene, intr, seed=21)
     config = DetectorConfig(detection_mode='depth',
                             cube_sizes=CubeSizeSpec(red=0.35, blue=0.35, mixed=0.20))
-    detections = DetectorCore(config).detect(rgb, depth, intr)
-    mixed_cube = next(code for (shape, color), code in TYPE_CODES.items()
-                      if shape == ShapeClass.CUBE and color.value == 'mixed')
+    detections = DetectorCore(config).detect(rgb, depth_mm * 0.001, intr)
+    mixed_cube = TYPE_CODES[(ShapeClass.CUBE, ColorClass.MIXED)]
 
     assert all(object_type_code(det) != mixed_cube or 'mixed' in det.size_matches
                for det in detections)

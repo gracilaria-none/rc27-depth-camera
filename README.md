@@ -10,7 +10,8 @@
 - `main/` —— `main` 分支的内容：一个完整的 ROS 2 工作区，包在
   `main/src/rgbd_shape_detector/`；编译、运行都在这个目录里进行；
 - 根目录 —— 与分支无关的公共资料：D435 驱动安装/诊断文档、脚本、实测数据
-  （`rs_config.txt`、`ros2_dumps/`、`shots/`）和检查报告（`reports/`）；
+  （`rs_config.txt`、`ros2_dumps/`、`shots/`）；
+- 检查报告跟着包走：`main/src/rgbd_shape_detector/reports/program-check/`；
 - 以后新增分支时，在根目录建同名目录（如 `dev/`、`feature-xxx/`），每个目录各自放该分支的工作区。
 
 ---

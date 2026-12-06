@@ -570,13 +570,19 @@ class ShapeClassifier:
             cube_votes += 1.0
         if f.normal_clusters <= 2 and f.normal_concentration >= cfg.normal_concentration_cube:
             cube_votes += 1.5
-        # 球证据只有在「球面几乎覆盖所有点」时才计票，
-        # 否则多半是弯曲背景/布料被硬套成球
-        if sphere.valid and f.sphere_inlier_ratio >= 0.90:
+        # 球证据只有在「球面几乎覆盖所有点」且满足硬性半径/残差/点数限制时才计票；
+        # 否则投票会绕过前面的严格判据，把弯曲背景/布料硬套成球（报告 L-002）
+        sphere_within_limits = (
+            sphere.valid
+            and f.n_points >= cfg.sphere_min_points
+            and cfg.sphere_radius_min_m <= sphere.radius <= cfg.sphere_radius_max_m
+            and f.sphere_rms <= cfg.sphere_rms_max_m
+            and f.sphere_inlier_ratio >= cfg.sphere_inlier_ratio_min
+        )
+        if sphere_within_limits and f.sphere_inlier_ratio >= 0.90:
             if cfg.radius_scale_min <= radius_scale <= cfg.radius_scale_max:
                 sphere_votes += 2.0
-            if f.sphere_rms <= cfg.sphere_rms_max_m:
-                sphere_votes += 1.5
+            sphere_votes += 1.5
             if sphere_facet_ratio <= cfg.sphere_facet_ratio_max * 1.5:
                 sphere_votes += 1.0
         if (f.normal_count >= cfg.normal_min_count

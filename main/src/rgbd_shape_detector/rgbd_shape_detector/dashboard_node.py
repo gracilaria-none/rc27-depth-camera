@@ -42,12 +42,15 @@ DEFAULT_ANNOTATED = '/rgbd_shape_detector/annotated_image'
 DEFAULT_DETECTIONS = '/rgbd_shape_detector/detections'
 DEFAULT_MATRIX = '/rgbd_shape_detector/object_matrix'
 DEFAULT_DEPTH = '/camera/camera/aligned_depth_to_color/image_raw'
+#: 图像与深度配对的左右容差（秒）：两路来自不同话题，时间戳不会完全相同
+DEPTH_MATCH_TOLERANCE_S = 0.05
 
 
 @dataclass
 class DashboardSnapshot:
     image: Optional[np.ndarray] = None
     depth: Optional[np.ndarray] = None
+    image_stamp: Tuple[int, int] = (0, 0)
     detections: Optional[Dict[str, Any]] = None
     matrix: Optional[Tuple[int, int, List[float]]] = None
     image_count: int = 0
@@ -109,6 +112,9 @@ class DashboardNode(Node):
         self._bridge = CvBridge()
         self._lock = threading.Lock()
         self._snapshot = DashboardSnapshot()
+        # 深度帧先到、图像帧后到时先缓存，按时间戳配对显示（R-002）
+        self._depth_buffer: Dict[Tuple[int, int], np.ndarray] = {}
+        self.depth_match_tolerance_s = DEPTH_MATCH_TOLERANCE_S
 
         if not self.enable_dashboard:
             self.get_logger().info(
@@ -139,8 +145,13 @@ class DashboardNode(Node):
             self.get_logger().error(f'标注图转换失败: {exc}',
                                     throttle_duration_sec=5.0)
             return
+        stamp = self._stamp_key(msg)
         with self._lock:
             self._snapshot.image = bgr
+            self._snapshot.image_stamp = stamp
+            matched = self._take_matching_depth(stamp)
+            if matched is not None:
+                self._snapshot.depth = matched
             self._snapshot.image_count += 1
             self._snapshot.last_image_wall = time.monotonic()
 
@@ -151,10 +162,38 @@ class DashboardNode(Node):
             self.get_logger().error(f'深度图转换失败: {exc}',
                                     throttle_duration_sec=5.0)
             return
+        stamp = self._stamp_key(msg)
         with self._lock:
-            self._snapshot.depth = depth
             self._snapshot.depth_count += 1
             self._snapshot.last_depth_wall = time.monotonic()
+            if (self._snapshot.image is not None
+                    and self._stamp_distance(stamp, self._snapshot.image_stamp)
+                    <= self.depth_match_tolerance_s):
+                self._snapshot.depth = depth
+            else:
+                self._depth_buffer[stamp] = depth
+                while len(self._depth_buffer) > 60:
+                    self._depth_buffer.pop(next(iter(self._depth_buffer)))
+
+    # ------------------------------------------------------------ 时间戳配对
+    @staticmethod
+    def _stamp_key(msg: Image) -> Tuple[int, int]:
+        return (int(msg.header.stamp.sec), int(msg.header.stamp.nanosec))
+
+    def _stamp_distance(self, a: Tuple[int, int],
+                        b: Tuple[int, int]) -> float:
+        return abs((a[0] - b[0]) + (a[1] - b[1]) * 1e-9)
+
+    def _take_matching_depth(self, image_stamp: Tuple[int, int]):
+        """取出与这张图像时间戳最接近的缓存深度（容差内）。"""
+        best_key = None
+        best_dist = None
+        for key in list(self._depth_buffer):
+            dist = self._stamp_distance(key, image_stamp)
+            if (dist <= self.depth_match_tolerance_s
+                    and (best_dist is None or dist < best_dist)):
+                best_key, best_dist = key, dist
+        return None if best_key is None else self._depth_buffer.pop(best_key)
 
     def _on_detections(self, msg: String) -> None:
         payload = parse_detections(msg.data)
@@ -174,6 +213,7 @@ class DashboardNode(Node):
             return DashboardSnapshot(
                 image=None if self._snapshot.image is None else self._snapshot.image.copy(),
                 depth=None if self._snapshot.depth is None else self._snapshot.depth.copy(),
+                image_stamp=self._snapshot.image_stamp,
                 detections=self._snapshot.detections,
                 matrix=self._snapshot.matrix,
                 image_count=self._snapshot.image_count,

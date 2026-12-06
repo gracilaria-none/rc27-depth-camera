@@ -61,16 +61,16 @@
 * 无需 `vision_msgs`，也不需要自定义 msg 包（全部用标准消息 + JSON）
 
 D435 的话题/内参/坑位记录见工作区里的
-[`ros2_d435_msg_structure.md`](../../../ros2_d435_msg_structure.md)。
+[`ros2_d435_msg_structure.md`](../../../../ros2_d435_msg_structure.md)。
 Ubuntu 22.04（ROS 2 Humble）与 24.04（Jazzy）的差异、包名替换和相机话题适配见
-[`ubuntu-2204-vs-2404.md`](../../../ubuntu-2204-vs-2404.md)。
+[`ubuntu-2204-vs-2404.md`](../../../../ubuntu-2204-vs-2404.md)。
 
 ---
 
 ## 3. 构建
 
 ```bash
-cd ~/Desktop/depth_camera_workspace/main     # main/ 是 colcon 工作区（包在 main/src/rgbd_shape_detector）
+cd ~/Desktop/depth_camera_workspace/rgbd_single_shape_detector   # 当前分支工作区
 source /opt/ros/jazzy/setup.bash
 colcon build --packages-select rgbd_shape_detector --symlink-install
 source install/setup.bash

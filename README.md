@@ -5,15 +5,12 @@
 
 ---
 
-## 仓库布局
+## 本分支
 
-- `main/` —— 分支索引：`main/README.md` 说明每个分支目录实现了什么，不含代码；
-- `rgbd_single_shape_detector/` —— 当前分支的工作区，包在
-  `rgbd_single_shape_detector/src/rgbd_shape_detector/`；编译、运行都在这个目录里进行；
-- 根目录 —— 与分支无关的公共资料：D435 驱动安装/诊断文档、脚本、实测数据
-  （`rs_config.txt`、`ros2_dumps/`、`shots/`）；
-- 检查报告跟着包走：`rgbd_single_shape_detector/src/rgbd_shape_detector/reports/program-check/`；
-- 以后新增分支时，在根目录建新目录，并在 `main/README.md` 里补一行说明。
+本分支 **`rgbd_single_shape_detector`** 是完整工作区：D435 安装/诊断文档、脚本和实测数据
+在根目录，ROS 2 包在 `src/rgbd_shape_detector/`，检查报告在
+`src/rgbd_shape_detector/reports/program-check/`。编译、运行都在分支根目录进行。
+`main` 分支只放分支目录（说明每个分支实现了什么），不放代码。
 
 ---
 
@@ -285,16 +282,16 @@ ros2 launch realsense2_camera rs_launch.py \
 
 ## 八、RGB-D 视觉识别包（rgbd_shape_detector）
 
-在 `rgbd_single_shape_detector/src/rgbd_shape_detector/` 下另有一个纯 Python 的 ROS 2 包：
+在 `src/rgbd_shape_detector/` 下另有一个纯 Python 的 ROS 2 包：
 **深度图识别正方体/球体 + RGB 判定红/蓝/红蓝双色**，支持按三种正方体的已知边长
 （红/蓝/混色）校验。默认按 ROBOCON 2026「女娲补天」配置：红/蓝塔基 350mm、
 半红半蓝塔顶 200mm；**深度优先模式不受场地颜色干扰**（场地的红蓝启动区和方块同色）。
 ⚠️ **只识别单体摆放的物体**：两个方块叠放时点云会合并成一块、整摞被过滤（不报错也不出
 结果），需要逐个识别时请分开摆放；详见包内 README 的 1.2 节。
-详细文档见 [`rgbd_single_shape_detector/src/rgbd_shape_detector/README.md`](rgbd_single_shape_detector/src/rgbd_shape_detector/README.md)。
+详细文档见 [`src/rgbd_shape_detector/README.md`](src/rgbd_shape_detector/README.md)。
 
 ```bash
-cd ~/Desktop/depth_camera_workspace/rgbd_single_shape_detector   # 当前分支工作区
+cd ~/Desktop/depth_camera_workspace   # 分支根目录（colcon 工作区）
 source /opt/ros/jazzy/setup.bash
 colcon build --packages-select rgbd_shape_detector --symlink-install
 source install/setup.bash

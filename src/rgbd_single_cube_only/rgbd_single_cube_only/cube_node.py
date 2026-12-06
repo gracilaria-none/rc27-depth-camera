@@ -1,10 +1,10 @@
-"""只识别三类规定立方体的节点：复用 rgbd_shape_detector 的完整流程。"""
+"""只识别三类规定立方体的节点：完整流程都在本包内，不依赖其他包。"""
 
 from typing import List, Optional
 
-from rgbd_shape_detector.detection import Detection
-from rgbd_shape_detector.detector_node import RgbdShapeDetector
-from rgbd_shape_detector.detector_node import main as detector_main
+from .detection import Detection
+from .detector_node import RgbdShapeDetector
+from .detector_node import main as detector_main
 
 from .cube_filter import filter_cube_only
 

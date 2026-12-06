@@ -13,7 +13,7 @@
 
 from typing import List, Sequence
 
-from rgbd_shape_detector.detection import ColorClass, Detection, ShapeClass
+from .detection import ColorClass, Detection, ShapeClass
 
 #: 允许的颜色类别 -> ``CubeSizeSpec.classify`` 返回的类名
 _ALLOWED = {

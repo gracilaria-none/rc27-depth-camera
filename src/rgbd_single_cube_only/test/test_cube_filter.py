@@ -2,7 +2,7 @@
 
 import pytest
 
-from rgbd_shape_detector.detection import ColorClass, Detection, ShapeClass
+from rgbd_single_cube_only.detection import ColorClass, Detection, ShapeClass
 from rgbd_single_cube_only.cube_filter import filter_cube_only
 
 
@@ -56,3 +56,15 @@ def test_reindexes_after_filtering():
     ]
     kept = filter_cube_only(dets)
     assert [d.index for d in kept] == [0, 1]
+
+
+def test_package_is_independent_of_the_old_package():
+    """新包不 import、也不按包名找旧包（完全独立）。"""
+    import pathlib
+    import re
+    pkg = pathlib.Path(__file__).resolve().parents[1] / 'rgbd_single_cube_only'
+    pattern = re.compile(r'^\s*(from|import)\s+rgbd_shape_detector\b', re.M)
+    for path in sorted(pkg.glob('*.py')):
+        text = path.read_text(encoding='utf-8')
+        assert not pattern.search(text), path.name
+        assert "get_package_share_directory('rgbd_shape_detector')" not in text, path.name

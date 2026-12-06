@@ -26,6 +26,7 @@ setup(
     entry_points={
         'console_scripts': [
             'cube_only = rgbd_single_cube_only.cube_node:main',
+            'dashboard = rgbd_single_cube_only.dashboard_node:main',
         ],
     },
 )

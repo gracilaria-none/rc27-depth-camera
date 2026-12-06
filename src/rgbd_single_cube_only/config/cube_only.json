@@ -1,5 +1,5 @@
 {
-  "_说明": "rgbd_single_cube_only 的严格配置：只保留红/蓝/混色三种规定边长的立方体；未写的参数使用 rgbd_shape_detector 的代码默认值",
+  "_说明": "rgbd_single_cube_only 的严格配置：只保留红/蓝/混色三种规定边长的立方体；未写的参数使用本包代码默认值",
   "_comment_mode": "必须用 depth：先用深度找物体，再 RGB 取色，不受 ROBOCON 场地红蓝色块干扰",
   "detection_mode": "depth",
   "_comment_sizes": "三种规定立方体的边长（米）：红 0.35、蓝 0.35、混色 0.20",

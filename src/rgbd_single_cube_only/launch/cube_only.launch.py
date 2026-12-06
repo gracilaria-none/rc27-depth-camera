@@ -58,9 +58,9 @@ def generate_launch_description() -> LaunchDescription:
         parameters=[{'config_file': config}],
     )
 
-    # 复用 rgbd_shape_detector 的只读监控界面，话题指向本节点
+    # 本包自带的只读监控界面，话题指向本节点
     dashboard = Node(
-        package='rgbd_shape_detector',
+        package='rgbd_single_cube_only',
         executable='dashboard',
         name='rgbd_dashboard',
         output='screen',

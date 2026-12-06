@@ -146,11 +146,11 @@ def build_object_matrix(detections: Sequence[Detection],
     rows_dim = MultiArrayDimension()
     rows_dim.label = 'objects'
     rows_dim.size = len(rows)
-    rows_dim.stride = len(COLUMNS)
+    rows_dim.stride = len(rows) * len(COLUMNS)
     cols_dim = MultiArrayDimension()
     cols_dim.label = 'features'
     cols_dim.size = len(COLUMNS)
-    cols_dim.stride = 1
+    cols_dim.stride = len(COLUMNS)
     message.layout.dim = [rows_dim, cols_dim]
     message.layout.data_offset = 0
     message.data = [value for row in rows for value in row]

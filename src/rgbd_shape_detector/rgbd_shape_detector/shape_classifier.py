@@ -165,6 +165,7 @@ class ShapeClassifier:
 
         facet_count, facet_coverage, facet_p90, facets = self._extract_facets(pts, plane_thr)
         feats.facet_count = facet_count
+        feats.facet_orientations = self._facet_orientations(facets)
         feats.facet_coverage = facet_coverage
         feats.facet_p90 = facet_p90
 
@@ -293,6 +294,22 @@ class ShapeClassifier:
             dist_all = np.abs(points @ normals.T - offsets[None, :]).min(axis=1)
             p90 = float(np.percentile(dist_all, 90.0))
         return len(facets), coverage, p90, facets
+
+    @staticmethod
+    def _facet_orientations(facets, angle_deg: float = 15.0) -> int:
+        """面片里“真正不同的朝向”数量。
+
+        同一个面被切成多片（法向几乎平行）只算一个朝向；正方体至少要有
+        两个不同朝向的面片（例如正面 + 侧面），才算「多面片」证据。
+        """
+        cos_thr = math.cos(math.radians(angle_deg))
+        clusters = []
+        for normal, _offset, _ratio in facets:
+            n = np.asarray(normal, dtype=float)
+            n = n / max(float(np.linalg.norm(n)), 1e-12)
+            if all(abs(float(n @ c)) < cos_thr for c in clusters):
+                clusters.append(n)
+        return len(clusters)
 
     @staticmethod
     def _planarity(points: np.ndarray) -> float:
@@ -494,7 +511,7 @@ class ShapeClassifier:
         thickness_ratio = f.thickness / max(apparent_radius * 2.0, 1e-9)
         facet_residual = f.facet_p90 if f.facet_p90 > 1e-9 else f.plane_global_rms
         sphere_facet_ratio = (f.sphere_rms / facet_residual
-                              if (sphere.valid and facet_residual > 1e-9) else 0.0)
+                              if (sphere.valid and facet_residual > 1e-9) else 1.0)
         scores.update({
             'radius_scale': float(radius_scale),
             'thickness_ratio': float(thickness_ratio),
@@ -521,7 +538,10 @@ class ShapeClassifier:
             return ShapeClass.SPHERE, float(0.65 + 0.30 * margin), scores, 'sphere_fit'
 
         # ---------------- 面片模型是否成立 ----------------
-        facet_ok = f.facet_coverage >= cfg.facet_coverage_cube
+        # 只有一片平面（覆盖率再高）不算多面片证据：可能是背景/桌面碎片
+        facet_ok = (f.facet_orientations >= 2
+                    and f.facet_coverage >= cfg.facet_coverage_cube - 0.10
+                    and sphere_facet_ratio > cfg.sphere_facet_ratio_max)
         flat_ok = (
             f.plane_global_rms <= cfg.cube_plane_global_rms_max_m
             and f.plane_inlier_ratio >= cfg.cube_plane_inlier_ratio_min

@@ -89,7 +89,7 @@ class DashboardNode(Node):
             'depth_min_m', float(json_config.get('depth_min_m', 0.05)))
         self.declare_parameter(
             'depth_max_m', float(json_config.get('depth_max_m', 3.0)))
-        self.declare_parameter('angle_unit', 'rad')
+        self.declare_parameter('angle_unit', '')
         self.declare_parameter('refresh_hz', 15.0)
 
         self.annotated_topic = str(self.get_parameter('annotated_topic').value)
@@ -101,7 +101,9 @@ class DashboardNode(Node):
                             or DEFAULT_DEPTH)
         self.depth_min_m = float(self.get_parameter('depth_min_m').value)
         self.depth_max_m = float(self.get_parameter('depth_max_m').value)
-        self.angle_unit = str(self.get_parameter('angle_unit').value)
+        angle_param = str(self.get_parameter('angle_unit').value or '')
+        self.angle_unit = angle_param or (
+            'deg' if bool(json_config.get('angle_in_degrees', False)) else 'rad')
         self.refresh_hz = float(self.get_parameter('refresh_hz').value)
 
         self._bridge = CvBridge()

@@ -8,30 +8,36 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
-from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def generate_launch_description() -> LaunchDescription:
     detector_share = get_package_share_directory('rgbd_shape_detector')
-    camera_share = get_package_share_directory('realsense2_camera')
     default_config = os.path.join(detector_share, 'config', 'detector_config.json')
 
     use_rviz = LaunchConfiguration('rviz')
     detector_config = LaunchConfiguration('detector_config')
 
-    camera = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(camera_share, 'launch', 'rs_launch.py')),
-        launch_arguments={
-            'align_depth.enable': 'true',
-            'enable_sync': 'true',
-            'pointcloud.enable': 'false',
+    # 直接启动 realsense 节点：不 include rs_launch.py，避免它遍历父 launch
+    # 的所有配置并打印 "Parameter 'xxx' is not supported" 警告。
+    # 这里只关心对齐深度、帧同步和两路 profile，其余用节点默认值。
+    camera = Node(
+        package='realsense2_camera',
+        executable='realsense2_camera_node',
+        namespace='camera',
+        name='camera',
+        output='screen',
+        emulate_tty=True,
+        parameters=[{
+            'align_depth.enable': True,
+            'enable_sync': True,
+            'pointcloud.enable': False,
             'rgb_camera.color_profile': LaunchConfiguration('color_profile'),
             'depth_module.depth_profile': LaunchConfiguration('depth_profile'),
-        }.items(),
+        }],
     )
 
     # 话题等全部参数都来自 detector_config 指向的 JSON，这里只传配置文件路径，

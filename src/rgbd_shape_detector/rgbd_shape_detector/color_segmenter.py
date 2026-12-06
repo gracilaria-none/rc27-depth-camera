@@ -95,21 +95,26 @@ class ColorSegmenter:
 
     @staticmethod
     def color_ratios(label: np.ndarray, mask: np.ndarray) -> Tuple[float, float]:
-        """统计 mask 内红/蓝像素占比（相对红+蓝总数）。"""
+        """红/蓝像素占 ``mask`` **总像素** 的比例（分母包含未着色像素）。
+
+        旧实现用红+蓝像素作分母：候选里只有 4 个红像素、74 个灰色像素时
+        也会得到 ``red_ratio=1.0``。改用总像素后，颜色必须有足够占比才成立。
+        """
         m = np.asarray(mask, dtype=bool)
-        red = int(np.count_nonzero((label == 1) & m))
-        blue = int(np.count_nonzero((label == 2) & m))
-        total = red + blue
+        total = int(np.count_nonzero(m))
         if total == 0:
             return 0.0, 0.0
+        red = int(np.count_nonzero((label == 1) & m))
+        blue = int(np.count_nonzero((label == 2) & m))
         return red / total, blue / total
 
     def classify_color(self, label: np.ndarray, mask: np.ndarray,
-                       mixed_ratio_min: float = 0.10) -> Tuple[str, float, float]:
-        """按像素占比给出 red / blue / mixed。"""
+                       mixed_ratio_min: float = 0.10,
+                       min_color_fraction: float = 0.15) -> Tuple[str, float, float]:
+        """按像素占比给出 red / blue / mixed；彩色占比不足时返回 unknown。"""
         red_ratio, blue_ratio = self.color_ratios(label, mask)
-        if red_ratio == 0.0 and blue_ratio == 0.0:
-            return 'unknown', 0.0, 0.0
+        if red_ratio + blue_ratio < min_color_fraction:
+            return 'unknown', red_ratio, blue_ratio
         if red_ratio >= mixed_ratio_min and blue_ratio >= mixed_ratio_min:
             return 'mixed', red_ratio, blue_ratio
         if red_ratio > blue_ratio:

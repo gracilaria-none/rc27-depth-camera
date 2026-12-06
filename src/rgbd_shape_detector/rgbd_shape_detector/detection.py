@@ -102,6 +102,7 @@ class ShapeFeatures:
     plane_global_rms: float = 0.0
     plane_inlier_ratio: float = 0.0
     facet_count: int = 0
+    facet_orientations: int = 0
     facet_coverage: float = 0.0
     facet_p90: float = 0.0        # 到最近面片距离的 90 分位（鲁棒残差）
     sphere_valid: bool = False
@@ -128,6 +129,7 @@ class ShapeFeatures:
             'plane_global_rms': _f(self.plane_global_rms),
             'plane_inlier_ratio': _f(self.plane_inlier_ratio),
             'facet_count': int(self.facet_count),
+            'facet_orientations': int(self.facet_orientations),
             'facet_coverage': _f(self.facet_coverage),
             'facet_p90': _f(self.facet_p90),
             'sphere_valid': bool(self.sphere_valid),
@@ -192,6 +194,9 @@ class Detection:
     size_class: ColorClass = ColorClass.UNKNOWN   # 按尺寸判出的颜色类
     size_error: float = 0.0                  # 与最近一类的相对误差
     size_matches: List[str] = field(default_factory=list)  # 落在容差内的类
+    cube_size_aspect: float = 1.0            # 主面片投影矩形长宽比（≈1 才是正方形面）
+    color_conflict: bool = False             # RGB 与几何尺寸类别冲突
+    color_source: str = 'rgb'                # 颜色来源：'rgb' | 'size'
     mask: np.ndarray | None = None
     shape_result: ShapeResult = field(default_factory=ShapeResult)
 
@@ -215,5 +220,8 @@ class Detection:
             'size_class': self.size_class.value,
             'size_error': _f(self.size_error),
             'size_matches': list(self.size_matches),
+            'cube_size_aspect': _f(self.cube_size_aspect),
+            'color_conflict': bool(self.color_conflict),
+            'color_source': self.color_source,
             'shape_debug': self.shape_result.to_dict(),
         }

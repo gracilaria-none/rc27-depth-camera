@@ -69,8 +69,8 @@ def generate_launch_description() -> LaunchDescription:
             default_value='/rgbd_shape_detector/object_matrix',
             description='N×3 物体矩阵话题'),
         DeclareLaunchArgument(
-            'angle_unit', default_value='rad',
-            description='矩阵角度单位标注（rad/deg，仅影响表头）'),
+            'angle_unit', default_value='',
+            description='矩阵角度单位标注（rad/deg）；留空 = 跟随 JSON 的 angle_in_degrees'),
         simulator,
         viewer,
     ])

@@ -19,8 +19,9 @@ from PyQt5.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QLabel,
                              QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
 
-from .dashboard_model import (TYPE_LEGEND, depth_to_bgr, matrix_text,
-                              stamp_text, summarize, table_rows)
+from .dashboard_model import (TYPE_LEGEND, depth_to_bgr, detail_text,
+                              matrix_text, stamp_text, summarize,
+                              table_rows)
 
 _DARK_QSS = """
 QMainWindow, QWidget { background: #1e1f22; color: #dcdcdc; }
@@ -122,6 +123,10 @@ class DashboardWindow(QMainWindow):
         self.summary_label.setStyleSheet(
             'font-size:15px; font-weight:600; color:#e8e8e8;')
         right.addWidget(self.summary_label)
+        self.detail_label = QLabel('')
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setStyleSheet('color:#9aa0a6; font-size:11px;')
+        right.addWidget(self.detail_label)
 
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(
@@ -231,6 +236,7 @@ class DashboardWindow(QMainWindow):
         if self._paused:
             return
         self.summary_label.setText(summarize(payload))
+        self.detail_label.setText(detail_text(payload))
         self.stamp_label.setText(f'帧 {stamp_text(payload)}')
         rows: List[List[str]] = table_rows(payload)
         self.table.setRowCount(len(rows))

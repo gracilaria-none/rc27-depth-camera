@@ -240,3 +240,21 @@ def test_depth_mode_reports_no_support_plane():
     core = DetectorCore(depth_config())
     assert core.detect(rgb, depth_m, INTR) == []
     assert core.last_status == 'no_support_plane'
+
+
+def test_geometry_first_20cm_red_becomes_mixed():
+    """200mm 只匹配 mixed：几何优先把它判成混色塔顶（报告 L-003）。"""
+    scene = Scene(objects=[
+        SceneObject('cube', 'red', (0.0, 0.40, 1.60), 0.20, (0.0, 0.2, 0.0)),
+    ], ground=True, ground_y=GROUND_Y)
+    rgb, depth_mm = render_scene(scene, INTR, seed=7)
+    depth_m = depth_mm.astype(np.float32) / 1000.0
+    dets = DetectorCore(depth_config()).detect(rgb, depth_m, INTR)
+    assert len(dets) == 1, [(d.shape.value, d.color.value) for d in dets]
+    det = dets[0]
+    assert det.shape == ShapeClass.CUBE
+    assert det.cube_size_m == pytest.approx(0.20, rel=0.15)
+    assert det.size_matches == ['mixed']
+    assert det.color == ColorClass.MIXED
+    assert det.color_conflict is True
+    assert det.color_source == 'size'

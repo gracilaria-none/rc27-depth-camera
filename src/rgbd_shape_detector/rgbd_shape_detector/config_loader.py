@@ -74,6 +74,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     'min_area_px': 150,
     'max_extent_m': 0.60,
     'mixed_ratio_min': 0.10,
+    'min_color_fraction': 0.15,   # 彩色像素占候选总像素下限，低于则颜色未知
     'mixed_max_aspect': 1.8,
     # ---------------- 红蓝双色合并 ----------------
     'merge_mixed': True,
@@ -109,6 +110,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     'cube_thickness_ratio_max': 0.35,
     'normal_max_neighbor_diff_m': 0.030,
     'max_objects': 20,
+    'min_confidence': 0.20,        # 低于该置信度的候选不发布
     # ---------------- 检测模式与方块尺寸 ----------------
     # color = 先按颜色分割（旧流程）；depth = 先用深度找物体再 RGB 取色
     'detection_mode': 'depth',
@@ -118,6 +120,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     'mixed_cube_size_m': 0.0,
     'cube_size_tolerance': 0.25,
     'cube_require_size_match': False,
+    'cube_size_aspect_max': 1.5,  # 主面片最小外接矩形长宽比上限（正方形面≈1）
     # ---------------- 深度优先：支撑平面与物体点 ----------------
     'support_plane_max_count': 4,
     'support_plane_threshold_m': 0.02,
@@ -127,6 +130,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     'support_plane_max_tilt_deg': 70.0,
     'object_min_height_m': 0.02,
     'object_max_height_m': 1.0,
+    'split_jump_m': 0.02,   # 相邻像素三维距离超过该值就切断连通
+    'plane_region_margin_m': 0.15,  # 每层支撑面有效区域的外扩量
     'depth_morph_kernel': 3,
     'color_sample_erode_px': 4,
     # ---------------- 绘图 ----------------
@@ -230,7 +235,8 @@ def _coerce(name: str, value: Any, kind: str) -> Any:
 _RATIO_KEYS = (
     'merge_overlap_ratio', 'facet_min_inlier_ratio', 'facet_coverage_cube',
     'sphere_inlier_ratio_min', 'cube_plane_inlier_ratio_min',
-    'cube_size_tolerance', 'support_plane_min_ratio',
+    'cube_size_tolerance', 'support_plane_min_ratio', 'min_color_fraction',
+    'min_confidence',
 )
 #: 角度（度），0..90
 _ANGLE_KEYS = ('support_plane_parallel_deg', 'support_plane_max_tilt_deg')
@@ -246,7 +252,7 @@ _POSITIVE_KEYS = (
     'plane_threshold_min_m', 'plane_threshold_max_m', 'sphere_threshold_scale',
     'sphere_threshold_min_m', 'sphere_threshold_max_m',
     'support_plane_max_count', 'support_plane_threshold_m',
-    'object_max_height_m',
+    'object_max_height_m', 'cube_size_aspect_max',
 )
 #: 必须 >= 0
 _NON_NEGATIVE_KEYS = (
@@ -254,7 +260,7 @@ _NON_NEGATIVE_KEYS = (
     'morph_close', 'max_extent_m', 'merge_gap_px', 'merge_depth_tol_m',
     'random_seed', 'red_cube_size_m', 'blue_cube_size_m', 'mixed_cube_size_m',
     'support_plane_min_extent_m', 'object_min_height_m', 'color_sample_erode_px',
-    'depth_morph_kernel',
+    'depth_morph_kernel', 'split_jump_m', 'plane_region_margin_m',
 )
 #: (小者, 大者) 必须 小 < 大
 _PAIR_KEYS = (

@@ -22,6 +22,11 @@ TYPE_LABELS: Dict[int, str] = {
 }
 
 SHAPE_LABELS = {'cube': '立方', 'sphere': '球', 'unknown': '未知'}
+STATUS_LABELS = {'ok': '正常', 'no_support_plane': '无支撑面',
+                 'not_enough_depth': '深度不足'}
+DISCARD_LABELS = {'too_small': '太小', 'too_large': '过大',
+                  'not_square': '非正方', 'size_mismatch': '尺寸',
+                  'low_confidence': '低置信', 'other': '其他'}
 COLOR_LABELS = {'red': '红', 'blue': '蓝', 'mixed': '混色', 'unknown': '未知'}
 
 #: 界面底部图例
@@ -43,10 +48,34 @@ def summarize(payload: Optional[Dict[str, Any]]) -> str:
     if not payload:
         return '暂无检测数据'
     counts = payload.get('counts', {}) or {}
-    return (f"总计 {counts.get('total', 0)} · "
+    status = str(payload.get('status', 'ok'))
+    prefix = ''
+    if status not in ('', 'ok'):
+        prefix = f"[{STATUS_LABELS.get(status, status)}] "
+    return (prefix + f"总计 {counts.get('total', 0)} · "
             f"立方 {counts.get('cube', 0)} · 球 {counts.get('sphere', 0)} · "
             f"红 {counts.get('red', 0)} · 蓝 {counts.get('blue', 0)} · "
             f"混色 {counts.get('mixed', 0)}")
+
+
+def detail_text(payload: Optional[Dict[str, Any]]) -> str:
+    """状态统计：支撑/总耗时与各阶段丢弃数量（报告 R-002）。"""
+    if not payload:
+        return ''
+    stats = payload.get('stats') or {}
+    parts: List[str] = []
+    support = stats.get('support_ms')
+    total = stats.get('total_ms')
+    if support:
+        parts.append(f'支撑 {float(support):.0f} ms')
+    if total:
+        parts.append(f'总 {float(total):.0f} ms')
+    discarded = {k: v for k, v in (stats.get('discarded') or {}).items() if v}
+    if discarded:
+        parts.append('丢弃 ' + ' / '.join(
+            f'{DISCARD_LABELS.get(k, k)} {int(v)}'
+            for k, v in discarded.items()))
+    return ' · '.join(parts)
 
 
 def stamp_text(payload: Optional[Dict[str, Any]]) -> str:
@@ -142,7 +171,8 @@ def depth_to_bgr(image, min_m: float = 0.05, max_m: float = 3.0) -> np.ndarray:
     invalid = ~np.isfinite(meters) | (meters <= 0.0)
     span = max(float(max_m) - float(min_m), 1e-6)
     norm = np.clip((meters - float(min_m)) / span, 0.0, 1.0)
-    gray = np.nan_to_num(norm * 255.0, nan=0.0).astype(np.uint8)
+    # 反转：近处 -> 255（JET 红/暖），远处 -> 0（蓝/冷），与界面标注一致
+    gray = np.nan_to_num((1.0 - norm) * 255.0, nan=255.0).astype(np.uint8)
     bgr = cv2.applyColorMap(gray, cv2.COLORMAP_JET)
     bgr[invalid] = (0, 0, 0)
     return bgr

@@ -1,6 +1,7 @@
 """颜色分割单元测试。"""
 
 import numpy as np
+import pytest
 
 from rgbd_shape_detector.color_segmenter import (ColorSegmentConfig,
                                                  ColorSegmenter)
@@ -64,3 +65,20 @@ def test_dark_red_is_still_red():
     img[40:100, 40:100] = (95, 18, 22)     # 暗红（V 只有 95）
     seg = ColorSegmenter(ColorSegmentConfig()).segment(img)
     assert seg.red[70, 70]
+
+
+def test_color_ratios_use_total_pixels():
+    """分母是候选总像素：4/400 个红像素不能判成纯红（报告 L-004）。"""
+    label = np.zeros((20, 20), dtype=np.uint8)
+    label[:2, :2] = 1                       # 4 个红像素
+    mask = np.ones((20, 20), dtype=bool)    # 候选 400 像素
+    red, blue = ColorSegmenter.color_ratios(label, mask)
+    assert red == pytest.approx(4 / 400)
+    assert blue == pytest.approx(0.0)
+    name, _, _ = ColorSegmenter().classify_color(label, mask)
+    assert name == 'unknown'
+    # 给足彩色像素就能正常判红
+    mask2 = np.zeros((20, 20), dtype=bool)
+    mask2[:10] = True                       # 200 像素，其中 4 个红
+    name2, red2, _ = ColorSegmenter().classify_color(label, mask2, min_color_fraction=0.01)
+    assert name2 == 'red' and red2 == pytest.approx(4 / 200)

@@ -1,5 +1,6 @@
 """端到端测试：合成 RGB-D -> DetectorCore -> 颜色/形状/合并。"""
 
+import cv2
 import numpy as np
 import pytest
 
@@ -224,3 +225,26 @@ def test_color_config_override():
                          min_area_px=100000)
     dets = DetectorCore(cfg).detect(rgb, depth_mm.astype(np.float32) / 1000, INTR)
     assert dets == []
+
+
+def test_split_by_jump_separates_far_background():
+    """相邻像素三维距离超过阈值 -> 切成两个连通域（报告 L-001）。"""
+    grid = np.zeros((60, 80, 3), dtype=np.float32)
+    grid[..., 2] = 1.0
+    grid[:, 40:, 2] = 2.0                   # 右半在 2m，1m 的跳变
+    mask = np.ones((60, 80), dtype=bool)
+    out = DetectorCore._split_by_jump(mask, grid, 0.02)
+    n, _ = cv2.connectedComponents(out.astype(np.uint8), connectivity=8)
+    assert n - 1 == 2
+    # 门限关掉时保持一整块
+    assert DetectorCore._split_by_jump(mask, grid, 0.0).all()
+
+
+def test_cube_size_aspect_rejects_elongated_face():
+    """0.35 x 0.10 的长条面：长宽比远大于 1，不能当立方体（报告 L-002）。"""
+    xs, ys = np.meshgrid(np.linspace(0, 0.35, 40), np.linspace(0, 0.10, 20))
+    pts = np.stack([xs.ravel(), ys.ravel(), np.zeros(xs.size)], axis=1)
+    facets = [(np.array([0.0, 0.0, 1.0]), 0.0, 1.0)]
+    size, aspect = DetectorCore._estimate_cube_size(pts, facets)
+    assert size == pytest.approx(0.35, rel=0.05)
+    assert aspect > 2.5

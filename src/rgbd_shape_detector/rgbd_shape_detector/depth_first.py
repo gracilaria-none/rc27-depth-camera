@@ -92,6 +92,8 @@ class DepthFirstConfig:
     object_max_height_m: float = 1.0     # 太高的（墙、基座）不算
 
     # ---- 其它 ----
+    split_jump_m: float = 0.02     # 相邻像素深度差超过它就不许连通
+    plane_region_margin_m: float = 0.15  # 每层支撑面有效区域的外扩量
     morph_kernel: int = 3                # 闭运算核，把方块相邻的面粘连起来
     color_sample_erode_px: int = 4       # 取色前把掩膜内缩，避开边缘混色
 
@@ -101,6 +103,34 @@ class SupportPlane:
     normal: np.ndarray   # 单位法向，朝“上”（远离支撑面、朝向相机一侧）
     d: float             # 平面上点满足 normal·p = d
     inlier_ratio: float = 0.0
+    # 平面内的一组正交基与内点范围：用来把“无限平面”限制在它实际覆盖的区域
+    u: Optional[np.ndarray] = None
+    v: Optional[np.ndarray] = None
+    u_range: Tuple[float, float] = (0.0, 0.0)
+    v_range: Tuple[float, float] = (0.0, 0.0)
+    margin_m: float = 0.0
+
+    def contains(self, points: np.ndarray) -> np.ndarray:
+        """点是否落在该平面的有效区域（内点包围矩形 + margin）内。"""
+        if self.u is None or self.v is None:
+            return np.ones(len(points), dtype=bool)
+        t = points @ self.u
+        s = points @ self.v
+        return ((t >= self.u_range[0] - self.margin_m)
+                & (t <= self.u_range[1] + self.margin_m)
+                & (s >= self.v_range[0] - self.margin_m)
+                & (s <= self.v_range[1] + self.margin_m))
+
+
+def _plane_basis(normal: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """给定法向，返回平面内一对正交单位向量 (u, v)。"""
+    n = np.asarray(normal, dtype=float)
+    n = n / max(float(np.linalg.norm(n)), 1e-12)
+    ref = (np.array([0.0, 0.0, 1.0]) if abs(n[2]) < 0.9
+           else np.array([1.0, 0.0, 0.0]))
+    u = np.cross(n, ref)
+    u = u / max(float(np.linalg.norm(u)), 1e-12)
+    return u, np.cross(n, u)
 
 
 @dataclass
@@ -115,11 +145,13 @@ class SupportPlaneModel:
         最高那一层：点在 L1 上高度就是 0，方块在 L1 上高度就是它自己的高度。
         找不到下方支撑面的点返回 inf（当作背景）。
         """
-        s = points @ self.up
         height = np.full(len(points), np.inf)
         tol = 0.02
         for plane in self.planes:
+            # 每层用自己的法向（倾斜平台也正确），并且只在自己覆盖的区域内生效
+            s = points @ plane.normal
             h = s - plane.d
+            h = np.where(plane.contains(points), h, np.inf)
             height = np.minimum(height, np.where(h >= -tol, h, np.inf))
         return height
 
@@ -240,6 +272,7 @@ def fit_support_model(points: np.ndarray, config: DepthFirstConfig,
     """
     if len(points) < 100:
         return None
+    total_points = int(len(points))
     remaining = np.asarray(points, dtype=float)
     remaining_pixels = pixels
     planes: List[SupportPlane] = []
@@ -277,11 +310,21 @@ def fit_support_model(points: np.ndarray, config: DepthFirstConfig,
 
         if base_up is None:
             base_up = up
-        planes.append(SupportPlane(normal=up, d=up_d,
-                                   inlier_ratio=float(fit.inlier_ratio)))
+        u_vec, v_vec = _plane_basis(up)
+        tu = inlier_points @ u_vec
+        tv = inlier_points @ v_vec
+        planes.append(SupportPlane(
+            normal=up, d=up_d, inlier_ratio=float(fit.inlier_ratio),
+            u=u_vec, v=v_vec,
+            u_range=(float(tu.min()), float(tu.max())),
+            v_range=(float(tv.min()), float(tv.max())),
+            margin_m=float(config.plane_region_margin_m)))
         remaining = remaining[~fit.inlier_mask]
         if remaining_pixels is not None:
             remaining_pixels = remaining_pixels[~fit.inlier_mask]
+        # 剩余点已经很少（大多被当前层解释掉）就没必要再拟合了（R-001）
+        if len(remaining) < 0.30 * total_points:
+            break
 
     if not planes or base_up is None:
         return None

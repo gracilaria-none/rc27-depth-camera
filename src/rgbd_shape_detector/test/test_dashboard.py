@@ -14,8 +14,8 @@ pytest.importorskip('PyQt5')
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 from rgbd_shape_detector.dashboard_model import (  # noqa: E402
-    TYPE_LABELS, depth_to_bgr, matrix_from_msg, matrix_text, parse_detections,
-    stamp_text, summarize, table_rows, type_label)
+    TYPE_LABELS, depth_to_bgr, detail_text, matrix_from_msg, matrix_text,
+    parse_detections, stamp_text, summarize, table_rows, type_label)
 from rgbd_shape_detector.dashboard_ui import DashboardWindow  # noqa: E402
 
 PAYLOAD = {
@@ -178,3 +178,23 @@ def test_window_empty_state(qapp):
         assert '0 × 3' in window.matrix_view.toPlainText()
     finally:
         window.close()
+
+
+def test_depth_to_bgr_near_is_warm():
+    """近处偏红（暖）、远处偏蓝（冷），与界面标注一致（报告 R-002）。"""
+    near = depth_to_bgr(np.full((4, 4), 300, dtype=np.uint16))   # 0.3 m
+    far = depth_to_bgr(np.full((4, 4), 3000, dtype=np.uint16))   # 3.0 m
+    # BGR：index 0 = B，index 2 = R
+    assert near[..., 2].mean() > near[..., 0].mean()
+    assert far[..., 0].mean() > far[..., 2].mean()
+
+
+def test_summarize_and_detail_with_status():
+    payload = {'status': 'no_support_plane', 'counts': {'total': 0},
+               'stats': {'support_ms': 82.0, 'total_ms': 190.0,
+                         'discarded': {'too_large': 2, 'size_mismatch': 1}}}
+    assert summarize(payload).startswith('[无支撑面]')
+    text = detail_text(payload)
+    assert '支撑 82 ms' in text and '总 190 ms' in text
+    assert '过大 2' in text and '尺寸 1' in text
+    assert summarize({'counts': {'total': 0}}) == '总计 0 · 立方 0 · 球 0 · 红 0 · 蓝 0 · 混色 0'

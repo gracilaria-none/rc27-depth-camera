@@ -423,11 +423,16 @@ ROS 参数覆盖（-p / --params-file / launch 传的字典）  >  JSON 文件  
 | `mixed_max_aspect` | 1.8 | 红蓝区域整体太狭长就不算单个双色物体 |
 | `merge_gap_px` | 12 | 红蓝两块包围盒间隙 ≤ 该值才合并 |
 | `merge_require_same_shape` | true | 只合并同形状（立方+立方 / 球+球） |
-| `facet_coverage_cube` | 0.85 | 面片模型覆盖率 ≥ 该值判正方体 |
+| `split_jump_m` | 0.02 | 相邻像素三维距离超过它就不许连通（分前景/背景，报告 L-001） |
+| `plane_region_margin_m` | 0.15 | 每层支撑面有效区域外扩（多层平台不串层，报告 L-005） |
+| `cube_size_aspect_max` | 1.5 | 主面片投影矩形的长宽比上限（不是正方形面就不当立方体，L-002） |
+| `min_color_fraction` | 0.15 | 彩色像素占候选总像素下限，低于则颜色 unknown（L-004） |
+| `min_confidence` | 0.20 | 低于该置信度的候选不发布（过滤局部背景碎片） |
+| `facet_coverage_cube` | 0.85 | 面片覆盖率阈值；`multifacet` 还要求 ≥2 个**不同朝向**的面片（允许 0.10 余量） |
 | `sphere_facet_ratio_max` | 0.50 | 球的残差 / 面片残差 上限（关键判据） |
 | `radius_scale_min/max` | 0.75 / 1.40 | 拟合半径 / 视在半径 |
 | `adaptive_thresholds` | true | 按实测噪声自动缩放平面/球阈值（`noise_threshold_scale`=2.5，阈值限幅见 `plane_threshold_min/max_m`） |
-| `ransac_iterations` | 150 | 性能与稳定性折中 |
+| `ransac_iterations` | 120 | 性能与稳定性折中 |
 | `publish_object_matrix` | true | 发布 `~/object_matrix` 矩阵话题 |
 | `angle_reference_deg` | 0.0 | 矩阵角度基准（0 = 相机 +X / 右侧面正方向），单位度 |
 | `angle_in_degrees` | false | 矩阵角度用度而不是弧度 |
@@ -491,14 +496,30 @@ sphere_facet_ratio = sphere_rms / facet_p90
    墙、台阶侧面、方块顶面都会被剔除而不当支撑面。
 2. **按高度筛物体**：每个点算它到“下方最近支撑面”的高度
    （`h ≥ object_min_height` 且 `h ≤ object_max_height`）；地面、平台上的地面点被去掉，
-   方块的顶面/侧面保留。多层平台都正确处理（L1 上的方块高度就是它自己的高度）。
-3. **连通域**：物体掩膜做 3×3 **闭运算**（用开运算会把立方体顶面和侧面之间 1px 的接缝
-   切掉，导致一个方块裂成两块），再取连通域。
-4. **形状判别**：沿用 7.2 的球/面片模型对比。
+   方块的顶面/侧面保留。每层支撑面用**自己的法向**算高度，并且只在自己的内点范围
+   （外扩 `plane_region_margin_m`）内生效——倾斜平台和“平台外同高度点”都不会再算错。
+3. **几何分割 = 高度二值化 + 二维像素连通**（不是按三维间隔聚类）：
+   物体掩膜先做 3×3 **闭运算**（用开运算会把立方体顶面和侧面之间 1px 的接缝切掉，
+   导致一个方块裂成两块），再按**深度跳变**切断：相邻像素深度差超过
+   `split_depth_jump_m`（默认 20mm）就不允许连在一起，防止闭运算把前景和更远的背景
+   桥接成一个大连通域（实测真机中央红方块会被并进 2m 大的背景块里）。
+   切断之后再取 8 连通域。
+4. **形状判别**：沿用 7.2 的球/面片模型对比；`multifacet` 要求**至少 2 个不同朝向**
+   的面片（同一个面被切成几片不算），单个平面（覆盖率再高）走 `flat_facet` 路径。
+   形状给不出结论时还有**尺寸兜底**：已知颜色 + 正方形面（`cube_size_aspect_max`）
+   + 边长命中某一类 → 判立方体，置信度 0.55，JSON 里 `reason="size_rescue"`
+   （报告 L-002：分割出的真实方块常落在 unknown，靠边长救回来）。
 5. **边长估计**：把点云投影到主面片平面上，取**最小外接矩形**的边长——
    方块转过角度时普通 AABB 会偏大（最多 √2 倍），最小外接矩形不会。
-6. **尺寸判类 + RGB 上色**：边长和三种配置尺寸比对（红/蓝同尺寸时判不出，交给 RGB）；
-   在物体掩膜（内缩 4px 避开边缘混色）里统计红蓝占比 → `red/blue/mixed`。
+   同时看矩形**长宽比**：超过 `cube_size_aspect_max`（默认 1.8）说明看到的是长条面
+   （桌面碎片、墙），不当作立方体。
+6. **尺寸判类 + RGB 上色（几何优先）**：边长和三种配置尺寸比对（红/蓝同尺寸时判不出，
+   交给 RGB）；尺寸**唯一**匹配某一类时，以这个几何类别作为最终颜色
+   （例：200mm 方块就是 ROBOCON 半红半蓝的塔顶，即使只看到红色一面），
+   JSON 里会标 `color_conflict` / `color_source: "size"`。
+   在物体掩膜（内缩 4px 避开边缘混色）里统计红蓝占比 → `red/blue/mixed`；
+   占比以**候选总像素**为分母，彩色占比低于 `min_color_fraction`（默认 0.15）时
+   记为 `unknown`，避免几个杂色像素被当成纯色。低于 `min_confidence` 的候选不发布。
    场地颜色全程不参与“找目标”，只参与“上色”。
 
 `demo_sim.launch.py` 默认用 [`config/detector_config_demo.json`](config/detector_config_demo.json)

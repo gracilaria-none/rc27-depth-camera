@@ -85,7 +85,8 @@ def test_matrix_sorted_by_distance_and_layout():
     # layout 给出矩阵大小
     assert [d.label for d in msg.layout.dim] == ['objects', 'features']
     assert [d.size for d in msg.layout.dim] == [3, 3]
-    assert [d.stride for d in msg.layout.dim] == [3, 1]
+    # ROS 约定：stride 是该维度的块大小（外层 = N*3，内层 = 3）
+    assert [d.stride for d in msg.layout.dim] == [9, 3]
     assert msg.layout.data_offset == 0
     assert len(msg.data) == 9
 
@@ -121,3 +122,10 @@ def test_matrix_rows_matches_describe():
     assert described['rows'] == 2
     assert [obj['type'] for obj in described['objects']] == [int(r[0]) for r in rows]
     assert described['angle_unit'] == 'deg'
+
+
+def test_empty_matrix_layout_strides():
+    msg = build_object_matrix([])
+    assert [d.size for d in msg.layout.dim] == [0, 3]
+    assert [d.stride for d in msg.layout.dim] == [0, 3]
+    assert list(msg.data) == []

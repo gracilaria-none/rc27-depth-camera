@@ -8,7 +8,8 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
 
 | 分支 | 类型 | 交付物 | 一句话效果 |
 | --- | --- | --- | --- |
-| [`rgbd_single_shape_detector`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_shape_detector) | ROS 2 包 ×2 | RGB-D 单体识别 + 三类立方体严格版 | 深度找物体 + RGB 判红/蓝/混合，按 350/350/200 mm 尺寸校验；发布 JSON / N×3 矩阵 / 标注图，带 PyQt5 监控界面；**只识别单体摆放，叠放不识别** |
+| [`rgbd_single_shape_detector`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_shape_detector) | ROS 2 包 | RGB-D 单体方块/球识别 | 深度找物体 + RGB 判红/蓝/混合，按 350/350/200 mm 尺寸校验；发布 JSON / N×3 矩阵 / 标注图，带 PyQt5 监控界面；**只识别单体摆放，叠放不识别** |
+| [`rgbd_single_cube_only`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_cube_only) | ROS 2 包 | 三类规定立方体严格版 | **独立包**，只输出红/蓝（0.35 m）和红蓝混色（0.20 m）三种立方体；距离用已知边长估计**几何中心** |
 
 ## 各交付物的具体效果
 
@@ -29,27 +30,46 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
   两个都不报（详见分支 README 的 1.2 节）；
 - 117 个测试，D435 真机验证。
 
-分支里还有严格版 **`rgbd_single_cube_only`**：**完全独立**（不依赖前一个包，自带完整流程
-和监控界面），只发布红色/蓝色（0.35 m）和红蓝混色（0.20 m）三种规定立方体；球体、未知形状、其他颜色、
-边长不匹配的全部丢弃。单独启动：
+### `rgbd_single_cube_only` · 三类规定立方体严格版
 
-```bash
-ros2 launch rgbd_single_cube_only cube_only.launch.py
-```
+**独立的 ROS 2 包**（不依赖上面的包，包内自带完整深度优先流程、配置、监控界面和过滤器）。
+只输出三类：
 
-话题在 `/rgbd_cube_only/...`，监控界面复用同一 dashboard；过滤器单测 5 个。
+| 类别 | 条件 |
+| --- | --- |
+| 红色立方体 | `cube` + `red` + 边长 0.35 m |
+| 蓝色立方体 | `cube` + `blue` + 边长 0.35 m |
+| 红蓝混色立方体 | `cube` + `mixed` + 边长 0.20 m |
+
+- **严格过滤**：球体、未知形状、未知颜色、尺寸不匹配的全部丢弃；双色但尺寸只命中
+  0.35 m 档的物体也丢弃；
+- **距离 = 到立方体几何中心**：用已知边长 `s` 和可见面片平面（`n·p = d`，法向朝相机）
+  反推中心 `n·c = d - s/2`，最多 3 个不同朝向做最小二乘；物体转动时不会偏向可见表面；
+- **输出**：`/rgbd_cube_only/detections`、`/rgbd_cube_only/object_matrix`、
+  `/rgbd_cube_only/annotated_image`、`/rgbd_cube_only/markers`；
+- **配置**：`src/rgbd_single_cube_only/config/cube_only.json`；
+- 10 个测试，D435 真机验证（红 1.30 m / 蓝 1.84 m / 混色 0.73 m）。
 
 ## 取用与安装
 
 `main` 上没有代码。按需要的交付物 checkout 对应分支：
 
 ```bash
+# 完整版：方块 + 球 + 红蓝混色，带 D435 安装/诊断资料
 git clone -b rgbd_single_shape_detector git@github.com:gracilaria-none/rc27-depth-camera.git
 cd rc27-depth-camera
 source /opt/ros/jazzy/setup.bash
 colcon build --packages-select rgbd_shape_detector --symlink-install
 source install/setup.bash
 ros2 launch rgbd_shape_detector camera_with_detector.launch.py
+
+# 严格版：只认三类规定立方体（独立包）
+git clone -b rgbd_single_cube_only git@github.com:gracilaria-none/rc27-depth-camera.git
+cd rc27-depth-camera
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select rgbd_single_cube_only --symlink-install
+source install/setup.bash
+ros2 launch rgbd_single_cube_only cube_only.launch.py
 ```
 
 各分支 README 有该交付物的完整安装步骤与验证方法。

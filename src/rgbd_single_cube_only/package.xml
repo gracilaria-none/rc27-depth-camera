@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rgbd_single_cube_only</name>
+  <version>0.1.0</version>
+  <description>
+    只识别红/蓝/红蓝混色三种规定边长的立方体；复用 rgbd_shape_detector 的深度优先流程，
+    球体、未知形状、其他颜色和边长不匹配的物体一律不发布。
+  </description>
+  <maintainer email="gracilaria@example.com">gracilaria</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>visualization_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>message_filters</depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>rgbd_shape_detector</exec_depend>
+  <exec_depend>realsense2_camera</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

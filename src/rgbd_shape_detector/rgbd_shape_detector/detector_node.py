@@ -55,6 +55,9 @@ from .shape_classifier import ShapeConfig
 class RgbdShapeDetector(Node):
     """检测红色/蓝色物体，并区分正方体、球体、红蓝双色正方体。"""
 
+    #: 子类可覆盖（用于配置错误提示）
+    NODE_NAME = 'rgbd_shape_detector'
+
     def __init__(self, node_name: str = 'rgbd_shape_detector', **kwargs) -> None:
         super().__init__(node_name, **kwargs)
 
@@ -342,6 +345,9 @@ class RgbdShapeDetector(Node):
             self.get_logger().debug(traceback.format_exc())
             return
 
+        # 子类可覆盖：发布前过滤（默认原样返回）
+        detections = self._filter_detections(detections)
+
         status = getattr(self.core, 'last_status', 'ok')
         if status == 'no_support_plane':
             self.get_logger().warn(
@@ -364,6 +370,10 @@ class RgbdShapeDetector(Node):
         self._publish(color_msg, rgb, detections)
 
     # ================================================================ 发布
+    def _filter_detections(self, detections: List[Detection]) -> List[Detection]:
+        """发布前过滤检测结果；子类可覆盖（默认原样返回）。"""
+        return detections
+
     def _publish(self, color_msg: Image, rgb, detections: List[Detection]) -> None:
         if not rclpy.ok():
             return
@@ -453,15 +463,17 @@ class RgbdShapeDetector(Node):
             throttle_duration_sec=1.0)
 
 
-def main(args=None) -> int:
+def main(args=None, node_cls=None) -> int:
+    node_cls = node_cls or RgbdShapeDetector
     rclpy.init(args=args)
     try:
-        node = RgbdShapeDetector()
+        node = node_cls()
     except ConfigError as exc:
         # 具体原因已经在 _declare_parameters 里 FATAL 打印过，
         # 这里只做干净退出（不抛 traceback），返回码 2 表示配置错误
         message = str(exc).splitlines()[0] if str(exc) else '配置错误'
-        print(f'[rgbd_shape_detector] 配置错误，节点退出：{message}', file=sys.stderr)
+        name = getattr(node_cls, 'NODE_NAME', 'rgbd_shape_detector')
+        print(f'[{name}] 配置错误，节点退出：{message}', file=sys.stderr)
         rclpy.try_shutdown()
         return 2
 

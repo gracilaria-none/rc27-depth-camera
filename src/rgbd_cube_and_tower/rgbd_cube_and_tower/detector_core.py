@@ -18,6 +18,7 @@ from .depth_first import (CubeSizeSpec, DepthFirstConfig, fit_support_model,
                           object_point_mask)
 from .detection import ColorClass, Detection, ShapeClass
 from .geometry import CameraIntrinsics
+from .stacking import classify_height, tower_type, two_layer_type
 from .shape_classifier import ShapeClassifier, ShapeConfig
 
 
@@ -56,6 +57,12 @@ class DetectorConfig:
     merge_depth_tol_m: float = 0.06  # 两块中位深度差上限
     merge_overlap_ratio: float = 0.55  # 沿分界方向的重叠比例
     merge_require_same_shape: bool = True   # 只合并同形状的红蓝两块
+
+
+#: 叠放/塔：高度门限与容差（米）
+STACK_MIN_HEIGHT_M = 0.55
+STACK_HEIGHT_TOL_M = 0.12
+STACK_MIN_BAND_PX = 40
 
 
 class DetectorCore:
@@ -183,6 +190,20 @@ class DetectorCore:
                 discarded['too_small'] += 1
                 continue
             self.last_stats['candidates'] += 1
+            # 叠放/塔：高的连通域先按高度分层判定，再走普通单立方体流程
+            valid_comp = mask & valid
+            heights = model.heights(grid[valid_comp])
+            finite_h = heights[np.isfinite(heights)]
+            h_top = (float(np.percentile(finite_h, 99.5))
+                     if finite_h.size else 0.0)
+            if h_top >= STACK_MIN_HEIGHT_M:
+                stack_det = self._analyze_stack(mask, valid_comp, heights,
+                                                h_top, grid, seg.label, model)
+                if stack_det is None:
+                    discarded['other'] += 1
+                    continue
+                detections.append(stack_det)
+                continue
             det = self._analyze(mask, seg.label, grid, intr,
                                 apply_depth_window=False, erode_color_mask=True)
             if det is None:
@@ -213,6 +234,136 @@ class DetectorCore:
         self.last_stats['total_ms'] = round(
             (time.perf_counter() - t_start) * 1e3, 1)
         return self._finalize(detections)
+
+    # ================================================================== 叠放/塔
+    def _analyze_stack(self, mask: np.ndarray, valid_comp: np.ndarray,
+                       heights: np.ndarray, h_top: float,
+                       grid: np.ndarray, label: np.ndarray,
+                       model) -> Optional[Detection]:
+        """把一个高的连通域按高度分层：两层叠放或完整塔。
+
+        - 两层：底层/顶层各 0.35 m，按底层/顶层颜色分四类；
+        - 完整塔：0.35 + 0.35 + 0.20 m，塔色由顶部小立方体**上半**颜色决定；
+        - 距离：用底层立方体的面片估出底层中心，再沿支撑面法向抬到总高一半处
+          （即叠放体的几何中心）。
+        """
+        sizes = self.cfg.cube_sizes
+        base_h = max(sizes.red, sizes.blue) or 0.35
+        top_h = sizes.mixed or 0.20
+        n_layers = classify_height(h_top, base_h, top_h, STACK_HEIGHT_TOL_M)
+        if n_layers == 0:
+            return None
+
+        hmap = np.full(valid_comp.shape, np.nan, dtype=np.float32)
+        hmap[valid_comp] = heights
+
+        def band(lo: float, hi: float) -> np.ndarray:
+            return valid_comp & (hmap >= lo) & (hmap < hi)
+
+        def color_of(band_mask: np.ndarray) -> str:
+            if int(np.count_nonzero(band_mask)) < STACK_MIN_BAND_PX:
+                return ''
+            name, _r, _b = self.segmenter.classify_color(
+                label, band_mask, self.cfg.mixed_ratio_min,
+                self.cfg.min_color_fraction)
+            return name
+
+        if n_layers == 2:
+            mid = 0.5 * h_top
+            bottom = color_of(band(0.0, mid))
+            top = color_of(band(mid + 0.02, h_top + 0.02))
+            stack_type = two_layer_type(bottom, top)
+            if not stack_type:
+                return None
+            color = (ColorClass.MIXED if bottom != top
+                     else ColorClass(bottom))
+            layer_colors = [bottom, top]
+            tower_color = ''
+        else:
+            bottom = color_of(band(0.0, base_h))
+            middle = color_of(band(base_h, 2.0 * base_h))
+            upper = color_of(band(2.0 * base_h + 0.5 * top_h, h_top + 0.02))
+            if bottom not in ('red', 'blue') or middle not in ('red', 'blue'):
+                return None
+            if upper == 'mixed':
+                # 小立方体上半红蓝各半时取占比大的一侧
+                upper_mask = band(2.0 * base_h + 0.5 * top_h, h_top + 0.02)
+                _n, red, blue = self.segmenter.classify_color(
+                    label, upper_mask, self.cfg.mixed_ratio_min,
+                    self.cfg.min_color_fraction)
+                upper = 'red' if red >= blue else 'blue'
+            stack_type = tower_type(upper)
+            if not stack_type:
+                return None
+            tower_color = upper
+            color = ColorClass(upper)
+            layer_colors = [bottom, middle]
+
+        # 上下层不一定对齐：逐层用各自的面片 + 已知边长估中心，再取平均。
+        # 每层单独做水平尺寸约束（一个立方体的可见轮廓 ≤ ~0.5 m），
+        # 层间横向偏差不会因此被误杀。
+        up = np.asarray(model.up, dtype=float)
+        up = up / max(float(np.linalg.norm(up)), 1e-9)
+        if n_layers == 2:
+            layer_specs = [(0.0, 0.5 * h_top, base_h),
+                           (0.5 * h_top + 0.02, h_top + 0.02, base_h)]
+        else:
+            layer_specs = [(0.0, base_h, base_h),
+                           (base_h, 2.0 * base_h, base_h),
+                           (2.0 * base_h, h_top + 0.02, top_h)]
+        layer_centers = []
+        for lo, hi, size in layer_specs:
+            band_mask = band(lo, hi)
+            pts_band = grid[band_mask]
+            if pts_band.shape[0] < 20:
+                continue
+            horiz = pts_band - (pts_band @ up)[:, None] * up
+            hext = horiz.max(axis=0) - horiz.min(axis=0)
+            if float(np.max(hext)) > 0.60:
+                continue
+            ys_b, xs_b = np.nonzero(band_mask)
+            pad = 2
+            gy0 = max(0, int(ys_b.min()) - pad)
+            gy1 = min(grid.shape[0], int(ys_b.max()) + 1 + pad)
+            gx0 = max(0, int(xs_b.min()) - pad)
+            gx1 = min(grid.shape[1], int(xs_b.max()) + 1 + pad)
+            shape_result = self.classifier.classify(
+                grid[gy0:gy1, gx0:gx1], band_mask[gy0:gy1, gx0:gx1])
+            layer_centers.append(self._object_center(
+                pts_band, shape_result.facets, size))
+        if not layer_centers:
+            return None
+        center = np.mean(np.stack(layer_centers), axis=0)
+
+        ys, xs = np.nonzero(mask)
+        x0, x1 = int(xs.min()), int(xs.max()) + 1
+        y0, y1 = int(ys.min()), int(ys.max()) + 1
+        pts = grid[valid_comp]
+        _n, red_ratio, blue_ratio = self.segmenter.classify_color(
+            label, mask, self.cfg.mixed_ratio_min, self.cfg.min_color_fraction)
+        return Detection(
+            index=0,
+            color=color,
+            shape=ShapeClass.CUBE,
+            confidence=0.75,
+            bbox=(x0, y0, x1 - x0, y1 - y0),
+            area_px=int(np.count_nonzero(mask)),
+            centroid_px=(float(xs.mean()), float(ys.mean())),
+            centroid_xyz=center,
+            distance_m=float(np.linalg.norm(center)),
+            extent=pts.max(axis=0) - pts.min(axis=0),
+            red_ratio=red_ratio,
+            blue_ratio=blue_ratio,
+            cube_size_m=h_top,
+            size_class=ColorClass.UNKNOWN,
+            size_matches=[],
+            color_source='stack',
+            stack_type=stack_type,
+            stack_layers=layer_colors,
+            tower_color=tower_color,
+            stack_height_m=h_top,
+            mask=mask,
+        )
 
     # ================================================================== 单目标
     def _analyze(self, mask: np.ndarray, label: np.ndarray,

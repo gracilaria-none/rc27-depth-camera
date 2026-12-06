@@ -9,7 +9,7 @@
 参数
 ----
 全部参数来自 JSON 配置文件（``config_file`` 参数指向，默认用包内
-``config/detector_config.json``），详见 :mod:`rgbd_single_cube_only.config_loader`。
+``config/detector_config.json``），详见 :mod:`rgbd_cube_and_tower.config_loader`。
 
 发布
 ----
@@ -56,9 +56,9 @@ class RgbdShapeDetector(Node):
     """检测红色/蓝色物体，并区分正方体、球体、红蓝双色正方体。"""
 
     #: 子类可覆盖（用于配置错误提示）
-    NODE_NAME = 'rgbd_cube_only'
+    NODE_NAME = 'rgbd_cube_and_tower'
 
-    def __init__(self, node_name: str = 'rgbd_cube_only', **kwargs) -> None:
+    def __init__(self, node_name: str = 'rgbd_cube_and_tower', **kwargs) -> None:
         super().__init__(node_name, **kwargs)
 
         self._declare_parameters()
@@ -472,7 +472,7 @@ def main(args=None, node_cls=None) -> int:
         # 具体原因已经在 _declare_parameters 里 FATAL 打印过，
         # 这里只做干净退出（不抛 traceback），返回码 2 表示配置错误
         message = str(exc).splitlines()[0] if str(exc) else '配置错误'
-        name = getattr(node_cls, 'NODE_NAME', 'rgbd_cube_only')
+        name = getattr(node_cls, 'NODE_NAME', 'rgbd_cube_and_tower')
         print(f'[{name}] 配置错误，节点退出：{message}', file=sys.stderr)
         rclpy.try_shutdown()
         return 2

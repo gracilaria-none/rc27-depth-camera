@@ -19,6 +19,8 @@ TYPE_LABELS: Dict[int, str] = {
     6: '混色球',
     7: '其他立方',
     8: '其他球',
+    20: '蓝红叠放', 21: '红蓝叠放', 22: '蓝蓝叠放',
+    23: '红红叠放', 24: '红塔', 25: '蓝塔',
 }
 
 SHAPE_LABELS = {'cube': '立方', 'sphere': '球', 'unknown': '未知'}
@@ -30,7 +32,8 @@ DISCARD_LABELS = {'too_small': '太小', 'too_large': '过大',
 COLOR_LABELS = {'red': '红', 'blue': '蓝', 'mixed': '混色', 'unknown': '未知'}
 
 #: 界面底部图例
-TYPE_LEGEND = '类型码：1 红立方 · 2 蓝立方 · 3 混色立方'
+TYPE_LEGEND = ('类型码：1/2/3 单立方 · 20 蓝红 · 21 红蓝 · 22 蓝蓝 · '
+               '23 红红 · 24 红塔 · 25 蓝塔')
 
 
 def parse_detections(text: str) -> Optional[Dict[str, Any]]:

@@ -1,8 +1,8 @@
-"""只识别三类规定立方体：D435 + rgbd_single_cube_only 节点 + 可选监控界面。
+"""只识别三类规定立方体：D435 + rgbd_cube_and_tower 节点 + 可选监控界面。
 
-    ros2 launch rgbd_single_cube_only cube_only.launch.py
-    ros2 launch rgbd_single_cube_only cube_only.launch.py dashboard:=false
-    ros2 launch rgbd_single_cube_only cube_only.launch.py config:=/path/to/my.json
+    ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py
+    ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py dashboard:=false
+    ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py config:=/path/to/my.json
 
 相机用厂商的 ``rs_launch.py``（稳定），但用 GroupAction 隔离父 launch 的配置，
 避免它打印 "Parameter 'xxx' is not supported" 警告。
@@ -21,9 +21,9 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description() -> LaunchDescription:
-    share = get_package_share_directory('rgbd_single_cube_only')
+    share = get_package_share_directory('rgbd_cube_and_tower')
     camera_share = get_package_share_directory('realsense2_camera')
-    default_config = os.path.join(share, 'config', 'cube_only.json')
+    default_config = os.path.join(share, 'config', 'cube_and_tower.json')
     config = LaunchConfiguration('config')
 
     camera = GroupAction(
@@ -51,25 +51,25 @@ def generate_launch_description() -> LaunchDescription:
     )
 
     detector = Node(
-        package='rgbd_single_cube_only',
-        executable='cube_only',
-        name='rgbd_cube_only',
+        package='rgbd_cube_and_tower',
+        executable='cube_and_tower',
+        name='rgbd_cube_and_tower',
         output='screen',
         parameters=[{'config_file': config}],
     )
 
     # 本包自带的只读监控界面，话题指向本节点
     dashboard = Node(
-        package='rgbd_single_cube_only',
+        package='rgbd_cube_and_tower',
         executable='dashboard',
         name='rgbd_dashboard',
         output='screen',
         parameters=[{
             'config_file': config,
-            'annotated_topic': '/rgbd_cube_only/annotated_image',
+            'annotated_topic': '/rgbd_cube_and_tower/annotated_image',
             'depth_topic': '/camera/camera/aligned_depth_to_color/image_raw',
-            'detections_topic': '/rgbd_cube_only/detections',
-            'matrix_topic': '/rgbd_cube_only/object_matrix',
+            'detections_topic': '/rgbd_cube_and_tower/detections',
+            'matrix_topic': '/rgbd_cube_and_tower/object_matrix',
         }],
         condition=IfCondition(LaunchConfiguration('dashboard')),
     )

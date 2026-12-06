@@ -12,7 +12,7 @@ from .cube_filter import filter_cube_only
 class CubeOnlyDetector(RgbdShapeDetector):
     """在父类流程的发布前，只保留红/蓝/混色三种规定立方体。"""
 
-    NODE_NAME = 'rgbd_cube_only'
+    NODE_NAME = 'rgbd_cube_and_tower'
 
     def __init__(self, **kwargs) -> None:
         super().__init__(node_name=self.NODE_NAME, **kwargs)

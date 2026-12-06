@@ -2,8 +2,8 @@
 
 import pytest
 
-from rgbd_single_cube_only.detection import ColorClass, Detection, ShapeClass
-from rgbd_single_cube_only.cube_filter import filter_cube_only
+from rgbd_cube_and_tower.detection import ColorClass, Detection, ShapeClass
+from rgbd_cube_and_tower.cube_filter import filter_cube_only
 
 
 def make(shape=ShapeClass.CUBE, color=ColorClass.RED,
@@ -62,9 +62,19 @@ def test_package_is_independent_of_the_old_package():
     """新包不 import、也不按包名找旧包（完全独立）。"""
     import pathlib
     import re
-    pkg = pathlib.Path(__file__).resolve().parents[1] / 'rgbd_single_cube_only'
+    pkg = pathlib.Path(__file__).resolve().parents[1] / 'rgbd_cube_and_tower'
     pattern = re.compile(r'^\s*(from|import)\s+rgbd_shape_detector\b', re.M)
     for path in sorted(pkg.glob('*.py')):
         text = path.read_text(encoding='utf-8')
         assert not pattern.search(text), path.name
         assert "get_package_share_directory('rgbd_shape_detector')" not in text, path.name
+
+
+def test_keeps_stack_detections():
+    det = make(color=ColorClass.MIXED, matches=[])
+    det.stack_type = 'red-tower'
+    det.tower_color = 'red'
+    assert filter_cube_only([det]) == [det]
+    bad = make(color=ColorClass.MIXED, matches=[])
+    bad.stack_type = 'unknown-stack'
+    assert filter_cube_only([bad]) == []

@@ -1,4 +1,4 @@
-"""发布前的严格过滤：只保留三类规定立方体。
+"""发布前的严格过滤：三类规定单立方体 + 六类叠放/塔。
 
 允许的三类（边长由 JSON 里的 ``red/blue/mixed_cube_size_m`` 决定）：
 
@@ -14,6 +14,7 @@
 from typing import List, Sequence
 
 from .detection import ColorClass, Detection, ShapeClass
+from .stacking import STACK_TYPES
 
 #: 允许的颜色类别 -> ``CubeSizeSpec.classify`` 返回的类名
 _ALLOWED = {
@@ -27,6 +28,10 @@ def filter_cube_only(detections: Sequence[Detection]) -> List[Detection]:
     """只保留三类规定立方体，并重新编号。"""
     kept: List[Detection] = []
     for det in detections:
+        if det.stack_type:
+            if det.stack_type in STACK_TYPES:
+                kept.append(det)
+            continue
         if det.shape != ShapeClass.CUBE:
             continue
         expected = _ALLOWED.get(det.color)

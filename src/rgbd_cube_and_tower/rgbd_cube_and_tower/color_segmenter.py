@@ -8,7 +8,7 @@
 
 红蓝双色正方体在阈值上会被分成「红块 + 蓝块」两片；
 本模块只负责给出两种颜色各自的像素，合并成「一个物体」由
-:mod:`rgbd_single_cube_only.detector_core` 完成。
+:mod:`rgbd_cube_and_tower.detector_core` 完成。
 """
 
 from __future__ import annotations

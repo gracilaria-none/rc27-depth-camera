@@ -63,7 +63,7 @@ def build_markers(detections: Sequence[Detection], frame_id: str, stamp,
         m = Marker()
         m.header.frame_id = frame_id
         m.header.stamp = stamp
-        m.ns = 'rgbd_cube_only'
+        m.ns = 'rgbd_cube_and_tower'
         m.id = marker_id
         m.action = Marker.ADD
         m.pose.orientation.w = 1.0

@@ -402,11 +402,11 @@ def merge_with_defaults(user_config: Optional[Dict[str, Any]]) -> Dict[str, Any]
 
 
 def default_config_path() -> Optional[str]:
-    """包内 ``share/rgbd_single_cube_only/config/cube_only.json`` 的路径，找不到返回 None。"""
+    """包内 ``share/rgbd_cube_and_tower/config/cube_and_tower.json`` 的路径，找不到返回 None。"""
     try:
         from ament_index_python.packages import get_package_share_directory
-        path = os.path.join(get_package_share_directory('rgbd_single_cube_only'),
-                            'config', 'cube_only.json')
+        path = os.path.join(get_package_share_directory('rgbd_cube_and_tower'),
+                            'config', 'cube_and_tower.json')
     except Exception:  # noqa: BLE001 - 脱离 ROS 环境（纯 pytest）时走这里
         return None
     return path if os.path.isfile(path) else None

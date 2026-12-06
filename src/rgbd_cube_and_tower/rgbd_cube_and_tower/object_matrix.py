@@ -31,6 +31,7 @@ import numpy as np
 from std_msgs.msg import Float64MultiArray, MultiArrayDimension
 
 from .detection import ColorClass, Detection, ShapeClass
+from .stacking import STACK_TYPE_CODES
 
 #: 相机装正时“上”就是 -Y（光学坐标系 Y 向下）
 DEFAULT_UP = np.array([0.0, -1.0, 0.0])
@@ -58,14 +59,28 @@ TYPE_NAMES: Dict[int, str] = {
     6: 'mixed_sphere',
     7: 'other_cube',
     8: 'other_sphere',
+    20: 'stack_blue_red',
+    21: 'stack_red_blue',
+    22: 'stack_blue_blue',
+    23: 'stack_red_red',
+    24: 'tower_red',
+    25: 'tower_blue',
 }
 
 #: 矩阵列含义
 COLUMNS = ('type', 'distance_m', 'angle')
 
 
+STACK_NAMES = {
+    20: 'stack_blue_red', 21: 'stack_red_blue', 22: 'stack_blue_blue',
+    23: 'stack_red_red', 24: 'tower_red', 25: 'tower_blue',
+}
+
+
 def object_type_code(detection: Detection) -> int:
-    """把 (形状, 颜色) 映射成矩阵里的类型码；认不出返回 0。"""
+    """映射成矩阵里的类型码：叠放优先，其次 (形状, 颜色)；认不出返回 0。"""
+    if detection.stack_type:
+        return STACK_TYPE_CODES.get(detection.stack_type, 0)
     return TYPE_CODES.get((detection.shape, detection.color), 0)
 
 

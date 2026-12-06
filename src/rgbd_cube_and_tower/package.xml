@@ -1,11 +1,11 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>rgbd_single_cube_only</name>
+  <name>rgbd_cube_and_tower</name>
   <version>0.1.0</version>
   <description>
-    只识别红/蓝/红蓝混色三种规定边长的立方体；包内独立实现完整的深度优先流程，
-    不依赖其他包。球体、未知形状、其他颜色和边长不匹配的物体一律不发布。
+    识别三类规定单立方体（红/蓝/红蓝混色）以及叠放：蓝红/红蓝/蓝蓝/红红两层
+    和红塔/蓝塔（塔色由顶部小立方体上半颜色决定）；包内独立实现，不依赖其他包。
   </description>
   <maintainer email="gracilaria@example.com">gracilaria</maintainer>
   <license>Apache-2.0</license>

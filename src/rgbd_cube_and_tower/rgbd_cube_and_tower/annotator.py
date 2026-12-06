@@ -43,6 +43,13 @@ class Annotator:
 
     # ------------------------------------------------------------------ 文本
     def _label(self, det: Detection) -> str:
+        if det.stack_type:
+            if det.tower_color:
+                kind = f'tower/{det.tower_color}'
+            else:
+                kind = f'stack/{det.stack_type}'
+            return (f'#{det.index} {kind} {det.distance_m:.2f}m '
+                    f'{det.confidence * 100:.0f}%')
         if self.cfg.text_chinese:
             color, shape = _CN_COLOR[det.color], _CN_SHAPE[det.shape]
             return f'#{det.index} {shape}/{color} {det.distance_m:.2f}m {det.confidence * 100:.0f}%'

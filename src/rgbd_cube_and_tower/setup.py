@@ -3,7 +3,7 @@ import os
 
 from setuptools import find_packages, setup
 
-package_name = 'rgbd_single_cube_only'
+package_name = 'rgbd_cube_and_tower'
 
 setup(
     name=package_name,
@@ -20,13 +20,13 @@ setup(
     zip_safe=True,
     maintainer='gracilaria',
     maintainer_email='gracilaria@example.com',
-    description='只识别红/蓝/红蓝混色三种规定边长立方体的严格版本',
+    description='三类规定单立方体 + 叠放/完整塔识别（独立包）',
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'cube_only = rgbd_single_cube_only.cube_node:main',
-            'dashboard = rgbd_single_cube_only.dashboard_node:main',
+            'cube_and_tower = rgbd_cube_and_tower.cube_node:main',
+            'dashboard = rgbd_cube_and_tower.dashboard_node:main',
         ],
     },
 )

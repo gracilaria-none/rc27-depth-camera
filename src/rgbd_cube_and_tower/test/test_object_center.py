@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from rgbd_single_cube_only.detector_core import DetectorCore
+from rgbd_cube_and_tower.detector_core import DetectorCore
 
 
 def test_front_face_center_uses_known_size():

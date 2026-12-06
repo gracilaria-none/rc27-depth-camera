@@ -8,9 +8,9 @@
 
 运行::
 
-    ros2 run rgbd_single_cube_only dashboard
-    ros2 launch rgbd_single_cube_only dashboard.launch.py
-    ros2 launch rgbd_single_cube_only dashboard.launch.py demo:=true   # 同时起仿真
+    ros2 run rgbd_cube_and_tower dashboard
+    ros2 launch rgbd_cube_and_tower dashboard.launch.py
+    ros2 launch rgbd_cube_and_tower dashboard.launch.py demo:=true   # 同时起仿真
 """
 
 from __future__ import annotations
@@ -38,9 +38,9 @@ from .config_loader import (ConfigError, default_config_path,
 from .dashboard_model import matrix_from_msg, parse_detections
 from .dashboard_ui import DashboardWindow
 
-DEFAULT_ANNOTATED = '/rgbd_cube_only/annotated_image'
-DEFAULT_DETECTIONS = '/rgbd_cube_only/detections'
-DEFAULT_MATRIX = '/rgbd_cube_only/object_matrix'
+DEFAULT_ANNOTATED = '/rgbd_cube_and_tower/annotated_image'
+DEFAULT_DETECTIONS = '/rgbd_cube_and_tower/detections'
+DEFAULT_MATRIX = '/rgbd_cube_and_tower/object_matrix'
 DEFAULT_DEPTH = '/camera/camera/aligned_depth_to_color/image_raw'
 #: 图像与深度配对的左右容差（秒）：两路来自不同话题，时间戳不会完全相同
 DEPTH_MATCH_TOLERANCE_S = 0.05

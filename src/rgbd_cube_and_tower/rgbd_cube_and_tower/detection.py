@@ -199,6 +199,11 @@ class Detection:
     color_source: str = 'rgb'                # 颜色来源：'rgb' | 'size'
     mask: np.ndarray | None = None
     shape_result: ShapeResult = field(default_factory=ShapeResult)
+    # 叠放/塔：非空表示这是一个叠放物体，不是单个立方体
+    stack_type: str = ''                     # blue-red / red-blue / blue-blue / red-red / red-tower / blue-tower
+    stack_layers: List[str] = field(default_factory=list)  # 底层→顶层颜色（塔只记底/中）
+    tower_color: str = ''                    # 塔：'red' | 'blue'
+    stack_height_m: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         x, y, w, h = self.bbox
@@ -223,5 +228,11 @@ class Detection:
             'cube_size_aspect': _f(self.cube_size_aspect),
             'color_conflict': bool(self.color_conflict),
             'color_source': self.color_source,
+            'stack': {
+                'type': self.stack_type,
+                'layers': list(self.stack_layers),
+                'tower_color': self.tower_color,
+                'height_m': _f(self.stack_height_m),
+            },
             'shape_debug': self.shape_result.to_dict(),
         }

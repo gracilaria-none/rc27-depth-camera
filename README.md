@@ -289,6 +289,8 @@ ros2 launch realsense2_camera rs_launch.py \
 **深度图识别正方体/球体 + RGB 判定红/蓝/红蓝双色**，支持按三种正方体的已知边长
 （红/蓝/混色）校验。默认按 ROBOCON 2026「女娲补天」配置：红/蓝塔基 350mm、
 半红半蓝塔顶 200mm；**深度优先模式不受场地颜色干扰**（场地的红蓝启动区和方块同色）。
+⚠️ **只识别单体摆放的物体**：两个方块叠放时点云会合并成一块、整摞被过滤（不报错也不出
+结果），需要逐个识别时请分开摆放；详见包内 README 的 1.2 节。
 详细文档见 [`rgbd_single_shape_detector/src/rgbd_shape_detector/README.md`](rgbd_single_shape_detector/src/rgbd_shape_detector/README.md)。
 
 ```bash

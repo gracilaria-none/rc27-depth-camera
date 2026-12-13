@@ -11,6 +11,7 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
 | [`rgbd_single_shape_detector`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_shape_detector) | ROS 2 包 | RGB-D 单体方块/球识别 | 深度找物体 + RGB 判红/蓝/混合，按 350/350/200 mm 尺寸校验；发布 JSON / N×3 矩阵 / 标注图，带 PyQt5 监控界面；**只识别单体摆放，叠放不识别** |
 | [`rgbd_single_cube_only`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_single_cube_only) | ROS 2 包 | 三类规定立方体严格版 | **独立包**，只输出红/蓝（0.35 m）和红蓝混色（0.20 m）三种立方体；距离用已知边长估计**几何中心** |
 | [`rgbd_cube_and_tower`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_cube_and_tower) | ROS 2 包 | 单立方体 + 叠放/塔 | 三类规定单立方体 + 蓝红/红蓝/蓝蓝/红红叠放 + 红塔/蓝塔（塔色由小立方体上半决定）；**独立包**，允许上下层横向错位 |
+| [`rgbd_cube_and_tower_rt`](https://github.com/gracilaria-none/rc27-depth-camera/tree/rgbd_cube_and_tower_rt) | ROS 2 包（C++/Python） | 移动相机实时版 | C++/pybind11 深度优先，移动相机逐帧更新支撑面；单立方体 + 叠放/塔；无相机合成演示 |
 
 ## 各交付物的具体效果
 
@@ -69,6 +70,21 @@ ROBOCON 2026「女娲补天」视觉识别（Intel RealSense D435）的归档仓
 - **输出**：`/rgbd_cube_and_tower/...`；矩阵类型码 20–25（20 蓝红、21 红蓝、22 蓝蓝、23 红红、24 红塔、25 蓝塔）；
 - 22 个测试（含两层四类、红/蓝塔、上下层错位、中心距离）。
 
+
+### `rgbd_cube_and_tower_rt` · 移动相机实时版
+
+**C++17/pybind11 + Python** 的独立包：深度优先的移动相机 RGB-D 检测。
+
+- 单立方体（红/蓝 0.35 m、混色 0.20 m）+ 叠放（蓝红/红蓝/蓝蓝/红红）+ 红塔/蓝塔，
+  类型码与 `rgbd_cube_and_tower` 一致（1/2/3、20–25）；
+- 移动相机：逐帧更新支撑面法向、RGB/深度时间戳配对、只保留最新待处理帧、
+  帧龄预算（`max_frame_age_ms`）；
+- C++ 几何核心（反投影/支撑面/分层）+ Python ROS 节点；带合成相机与 benchmark，
+  无相机可演示（`source:=synthetic`）；
+- `dashboard:=true` 与 `benchmark --compare` 是可选项，需要把 `rgbd_cube_and_tower`
+  也 clone 到同一工作区的 `src/` 下；
+- `colcon test`：35 项 0 失败。
+
 ## 取用与安装
 
 `main` 上没有代码。按需要的交付物 checkout 对应分支：
@@ -97,6 +113,14 @@ source /opt/ros/jazzy/setup.bash
 colcon build --packages-select rgbd_cube_and_tower --symlink-install
 source install/setup.bash
 ros2 launch rgbd_cube_and_tower cube_and_tower.launch.py
+
+# 移动相机实时版（C++/Python，独立包）
+git clone -b rgbd_cube_and_tower_rt git@github.com:gracilaria-none/rc27-depth-camera.git
+cd rc27-depth-camera
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select rgbd_cube_and_tower_rt --symlink-install
+source install/setup.bash
+ros2 launch rgbd_cube_and_tower_rt cube_and_tower.launch.py source:=synthetic
 ```
 
 各分支 README 有该交付物的完整安装步骤与验证方法。

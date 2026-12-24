@@ -1,0 +1,17 @@
+{
+  "_joints": "按 J1 底座、J2 肩、J3 肘、J4 腕排列，角度单位为弧度。正运动学使用 direction * (position - zero_rad)。",
+  "joint_topic": "/joint_states",
+  "joint_names": ["joint1", "joint2", "joint3", "joint4"],
+  "direction": [1, 1, 1, 1],
+  "zero_rad": [0, 0, 0, 0],
+  "_links": "长度单位为米。H 从底座坐标系原点量到肩轴，L1 肩到肘，L2 肘到腕，L3 腕到安装面。null 表示尚未标定。",
+  "H_m": null,
+  "L1_m": null,
+  "L2_m": null,
+  "L3_m": null,
+  "_mount": "相机光心在安装面坐标系中的 [x,y,z]，以及光学坐标系相对安装面的 [roll,pitch,yaw]。任一项留空时只发布关节角。",
+  "camera_xyz_m": null,
+  "camera_rpy_rad": null,
+  "base_frame": "base_link",
+  "camera_frame": "camera_color_optical_frame"
+}

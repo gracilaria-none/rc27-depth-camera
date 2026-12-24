@@ -1,0 +1,16 @@
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>arm_images</transport_id>
+      <type>SHM</type>
+      <segment_size>16777216</segment_size>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="arm_local" is_default_profile="true">
+    <rtps>
+      <userTransports>
+        <transport_id>arm_images</transport_id>
+      </userTransports>
+    </rtps>
+  </participant>
+</profiles>

@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.16)
+project(rgbd_cube_and_tower_arm LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(pybind11_vendor REQUIRED)
+find_package(pybind11 REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+
+ament_python_install_package(${PROJECT_NAME})
+ament_get_python_install_dir(python_dir)
+pybind11_add_module(_rgbd_arm_geometry MODULE NO_EXTRAS src/bindings.cpp src/geometry.cpp)
+target_compile_features(_rgbd_arm_geometry PRIVATE cxx_std_17)
+target_compile_options(_rgbd_arm_geometry PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(_rgbd_arm_geometry PRIVATE ${OpenCV_LIBS})
+install(TARGETS _rgbd_arm_geometry LIBRARY DESTINATION ${python_dir})
+install(PROGRAMS scripts/cube_and_tower scripts/synthetic_camera scripts/benchmark scripts/dashboard scripts/arm_state
+        DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME} PATTERN __pycache__ EXCLUDE)
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(arm_tests test
+    APPEND_ENV "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}" "PYTHONPATH=${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+ament_package()
